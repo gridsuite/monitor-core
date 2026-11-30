@@ -16,6 +16,8 @@ import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfo
 import org.gridsuite.monitor.server.services.automaticprocessconfig.AutomaticProcessConfigService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,12 +43,11 @@ public class AutomaticProcessConfigController {
         @ApiResponse(responseCode = "200", description = "Automatic process config was updated"),
         @ApiResponse(responseCode = "400", description = "Process config type does not match process type"),
         @ApiResponse(responseCode = "404", description = "Process config was not found")})
+    @PreAuthorize("true")
     public ResponseEntity<Void> updateAutomaticProcessConfig(
             @PathVariable @Parameter(description = "process type") ProcessType processType,
-            @RequestBody String configUuid,
-            @RequestHeader(MonitorApi.HEADER_USER_ID) String userId
-    ) {
-        Optional<UUID> updated = automaticProcessConfigService.update(UUID.fromString(configUuid), processType, userId);
+            @RequestBody String configUuid) {
+        Optional<UUID> updated = automaticProcessConfigService.update(UUID.fromString(configUuid), processType, SecurityContextHolder.getContext().getAuthentication().getName());
         return updated.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
@@ -54,6 +55,7 @@ public class AutomaticProcessConfigController {
     @Operation(summary = "Get the process configs currently used by automatic executions")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Current automatic process configs")})
+    @PreAuthorize("true")
     public ResponseEntity<List<AutomaticProcessConfigInfos>> getAutomaticProcessConfigs() {
         return ResponseEntity.ok(automaticProcessConfigService.getActives());
     }
@@ -62,6 +64,7 @@ public class AutomaticProcessConfigController {
     @Operation(summary = "Get the history of automatic process configs changes")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Automatic process configs history")})
+    @PreAuthorize("true")
     public ResponseEntity<List<AutomaticProcessConfigInfos>> getAutomaticProcessConfigsHistory() {
         return ResponseEntity.ok(automaticProcessConfigService.getHistory());
     }

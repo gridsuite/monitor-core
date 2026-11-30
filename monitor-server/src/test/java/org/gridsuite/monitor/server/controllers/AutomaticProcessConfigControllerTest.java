@@ -7,14 +7,18 @@
 package org.gridsuite.monitor.server.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
+import org.gridsuite.monitor.server.DisableCsrfTestConfiguration;
 import org.gridsuite.monitor.server.PropertyServerNameProvider;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
 import org.gridsuite.monitor.server.services.automaticprocessconfig.AutomaticProcessConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -34,7 +38,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * @author Radouane Khouadri <redouane.khouadri_externe at rte-france.com>
  */
-@WebMvcTest(controllers = {AutomaticProcessConfigController.class, PropertyServerNameProvider.class})
+@WebMvcTest(controllers = { AutomaticProcessConfigController.class, PropertyServerNameProvider.class })
+@Import({AllowAllAuthTestConfiguration.class, DisableCsrfTestConfiguration.class})
+@WithMockUser(username = "admin")
 class AutomaticProcessConfigControllerTest {
     public static final String AUTOMATIC_PROCESS_CONFIGS_PATH = "/v1/automatic-process-configs";
     @Autowired
@@ -50,7 +56,6 @@ class AutomaticProcessConfigControllerTest {
         when(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.of(configUuid));
 
         mockMvc.perform(put(AUTOMATIC_PROCESS_CONFIGS_PATH + "/" + ProcessType.LOADFLOW)
-                .header(MonitorApi.HEADER_USER_ID, "admin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(configUuid)))
             .andExpect(status().isOk());
@@ -64,7 +69,6 @@ class AutomaticProcessConfigControllerTest {
         when(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.empty());
 
         mockMvc.perform(put(AUTOMATIC_PROCESS_CONFIGS_PATH + "/" + ProcessType.LOADFLOW)
-                .header(MonitorApi.HEADER_USER_ID, "admin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(configUuid)))
             .andExpect(status().isNotFound());

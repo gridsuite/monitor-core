@@ -9,6 +9,7 @@ package org.gridsuite.monitor.server.services.automaticprocessconfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.clients.DirectoryRestClient;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,11 +39,14 @@ class AutomaticProcessConfigServiceTest {
     @Mock
     private DirectoryRestClient directoryRestClient;
 
+    @Mock
+    private NotificationService notificationService;
+
     private AutomaticProcessConfigService automaticProcessConfigService;
 
     @BeforeEach
     void setUp() {
-        automaticProcessConfigService = new AutomaticProcessConfigService(automaticProcessConfigTxService, directoryRestClient);
+        automaticProcessConfigService = new AutomaticProcessConfigService(automaticProcessConfigTxService, directoryRestClient, notificationService);
     }
 
     @Test
@@ -54,6 +58,7 @@ class AutomaticProcessConfigServiceTest {
         assertThat(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).isEqualTo(expected);
 
         verify(automaticProcessConfigTxService).update(configUuid, ProcessType.LOADFLOW, "admin");
+        verify(notificationService).sendAutomaticProcessConfigUpdateMessage();
     }
 
     @Test

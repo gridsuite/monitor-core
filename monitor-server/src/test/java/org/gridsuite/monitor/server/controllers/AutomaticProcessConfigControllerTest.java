@@ -56,8 +56,8 @@ class AutomaticProcessConfigControllerTest {
         when(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.of(configUuid));
 
         mockMvc.perform(put(AUTOMATIC_PROCESS_CONFIGS_PATH + "/" + ProcessType.LOADFLOW)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(configUuid)))
+                .contentType(MediaType.TEXT_PLAIN)
+                .content(configUuid.toString()))
             .andExpect(status().isOk());
 
         verify(automaticProcessConfigService).update(configUuid, ProcessType.LOADFLOW, "admin");
@@ -69,8 +69,8 @@ class AutomaticProcessConfigControllerTest {
         when(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.empty());
 
         mockMvc.perform(put(AUTOMATIC_PROCESS_CONFIGS_PATH + "/" + ProcessType.LOADFLOW)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(configUuid)))
+                .contentType(MediaType.TEXT_PLAIN)
+                .content(configUuid.toString()))
             .andExpect(status().isNotFound());
     }
 

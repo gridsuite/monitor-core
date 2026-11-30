@@ -24,7 +24,8 @@ public class AutomaticProcessConfigService {
     private final NotificationService notificationService;
 
     public AutomaticProcessConfigService(AutomaticProcessConfigTxService automaticProcessConfigTxService,
-                                         DirectoryRestClient directoryRestClient, NotificationService notificationService) {
+                                         DirectoryRestClient directoryRestClient,
+                                         NotificationService notificationService) {
         this.automaticProcessConfigTxService = automaticProcessConfigTxService;
         this.directoryRestClient = directoryRestClient;
         this.notificationService = notificationService;

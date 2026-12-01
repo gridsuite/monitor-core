@@ -80,7 +80,12 @@ class AutomaticProcessConfigServiceTest {
         when(directoryRestClient.getElementNames(List.of(configUuid))).thenReturn(Map.of(configUuid, "my config"));
 
         assertThat(automaticProcessConfigService.getActives())
-            .containsExactly(infos.withProcessConfigName("my config"));
+            .containsExactly(
+                infos.withProcessConfigName("my config"),
+                // empty configs from "withMissingProcessTypes"
+                new AutomaticProcessConfigInfos(null, null, ProcessType.SECURITY_ANALYSIS, null, null),
+                new AutomaticProcessConfigInfos(null, null, ProcessType.SHORT_CIRCUIT, null, null)
+            );
     }
 
     @Test

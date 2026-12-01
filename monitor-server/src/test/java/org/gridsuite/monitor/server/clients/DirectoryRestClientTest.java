@@ -78,7 +78,7 @@ public class DirectoryRestClientTest {
     }
 
     @Test
-    void getResultOfEmptyList() {
+    void getElementNamesOfEmptyList() {
         assertThat(directoryRestClient.getElementNames(List.of())).isEqualTo(Map.of());
     }
 }

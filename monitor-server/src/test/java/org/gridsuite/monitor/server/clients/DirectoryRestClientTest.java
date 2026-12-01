@@ -66,7 +66,7 @@ public class DirectoryRestClientTest {
     }
 
     @Test
-    void getResultWithServerException() {
+    void getElementNamesWithServerException() {
         UUID configUuid = UUID.randomUUID();
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(

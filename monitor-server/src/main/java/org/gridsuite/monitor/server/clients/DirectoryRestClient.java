@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.Map;
@@ -18,20 +19,28 @@ public class DirectoryRestClient {
 
     public DirectoryRestClient(
         RestClient.Builder restClientBuilder,
-        @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String exploreServerBaseUri) {
+        @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
         this.restClient = restClientBuilder
-            .baseUrl(exploreServerBaseUri + DELIMITER + DIRECTORY_API_VERSION)
+            .baseUrl(directoryServerBaseUri + DELIMITER + DIRECTORY_API_VERSION)
             .build();
     }
 
     public Map<UUID, String> getElementNames(List<UUID> elementUuids) {
-        return restClient.get()
-            .uri(uriBuilder ->
-                uriBuilder.path("/elements/names")
+        if (elementUuids == null || elementUuids.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            Map<UUID, String> elementNames = restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                    .path("/elements/names")
                     .queryParam("ids", elementUuids)
+                    .queryParam("strictMode", false)
                     .build())
-            .retrieve()
-            .body(new ParameterizedTypeReference<>() { });
-
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+            return elementNames != null ? elementNames : Map.of();
+        } catch (RestClientException e) {
+            return Map.of();
+        }
     }
 }

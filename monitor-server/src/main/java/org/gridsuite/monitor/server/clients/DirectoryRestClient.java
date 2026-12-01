@@ -39,7 +39,7 @@ public class DirectoryRestClient {
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() { });
             return elementNames != null ? elementNames : Map.of();
-        } catch (RestClientException e) {
+        } catch (RestClientException _) {
             return Map.of();
         }
     }

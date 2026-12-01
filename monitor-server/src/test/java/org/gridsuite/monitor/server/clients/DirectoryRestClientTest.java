@@ -47,7 +47,7 @@ public class DirectoryRestClientTest {
     }
 
     @Test
-    void getResult() throws JsonProcessingException {
+    void getElementNames() throws JsonProcessingException {
         UUID configUuid = UUID.randomUUID();
         Map<UUID, String> expectedResult = Map.of(configUuid, "configName");
         String resultBody = objectMapper.writeValueAsString(expectedResult);

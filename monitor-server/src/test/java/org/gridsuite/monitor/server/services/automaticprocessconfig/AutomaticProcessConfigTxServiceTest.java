@@ -7,6 +7,7 @@
 package org.gridsuite.monitor.server.services.automaticprocessconfig;
 
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
 import org.gridsuite.monitor.server.entities.automaticprocessconfig.AutomaticProcessConfigEntity;
 import org.gridsuite.monitor.server.entities.automaticprocessconfig.AutomaticProcessConfigHistoryEntity;
 import org.gridsuite.monitor.server.entities.processconfig.AbstractProcessConfigEntity;
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -104,6 +107,54 @@ class AutomaticProcessConfigTxServiceTest {
         when(repository.findById(ProcessType.SECURITY_ANALYSIS)).thenReturn(Optional.of(entity));
 
         assertThat(service.get(ProcessType.SECURITY_ANALYSIS)).contains(configUuid);
+    }
+
+    @Test
+    void getHistoryReturnsInfosFromHistoryEntries() {
+        UUID configUuid = UUID.randomUUID();
+        Instant changedAt = Instant.parse("2026-01-01T00:00:00Z");
+        AutomaticProcessConfigHistoryEntity history = new AutomaticProcessConfigHistoryEntity();
+        history.setProcessType(ProcessType.LOADFLOW);
+        history.setProcessConfig(processConfigEntity);
+        history.setChangedAt(changedAt);
+        history.setChangedBy("admin");
+        when(processConfigEntity.getId()).thenReturn(configUuid);
+        when(historyRepository.findAllByOrderByChangedAtDesc()).thenReturn(List.of(history));
+
+        assertThat(service.getHistory())
+            .containsExactly(new AutomaticProcessConfigInfos(configUuid, null, ProcessType.LOADFLOW, changedAt, "admin"));
+    }
+
+    @Test
+    void getActivesReturnsLastChangeInformation() {
+        UUID configUuid = UUID.randomUUID();
+        Instant changedAt = Instant.parse("2026-01-01T00:00:00Z");
+        AutomaticProcessConfigEntity entity = new AutomaticProcessConfigEntity();
+        entity.setProcessType(ProcessType.LOADFLOW);
+        entity.setProcessConfig(processConfigEntity);
+        AutomaticProcessConfigHistoryEntity history = new AutomaticProcessConfigHistoryEntity();
+        history.setChangedAt(changedAt);
+        history.setChangedBy("admin");
+        when(processConfigEntity.getId()).thenReturn(configUuid);
+        when(repository.findAll()).thenReturn(List.of(entity));
+        when(historyRepository.findFirstByProcessTypeOrderByChangedAtDesc(ProcessType.LOADFLOW)).thenReturn(Optional.of(history));
+
+        assertThat(service.getActives())
+            .containsExactly(new AutomaticProcessConfigInfos(configUuid, null, ProcessType.LOADFLOW, changedAt, "admin"));
+    }
+
+    @Test
+    void getActivesWithoutHistoryReturnsNullDatesInformation() {
+        UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigEntity entity = new AutomaticProcessConfigEntity();
+        entity.setProcessType(ProcessType.SECURITY_ANALYSIS);
+        entity.setProcessConfig(processConfigEntity);
+        when(processConfigEntity.getId()).thenReturn(configUuid);
+        when(repository.findAll()).thenReturn(List.of(entity));
+        when(historyRepository.findFirstByProcessTypeOrderByChangedAtDesc(ProcessType.SECURITY_ANALYSIS)).thenReturn(Optional.empty());
+
+        assertThat(service.getActives())
+            .containsExactly(new AutomaticProcessConfigInfos(configUuid, null, ProcessType.SECURITY_ANALYSIS, null, null));
     }
 
     @Test

@@ -12,11 +12,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
 import org.gridsuite.monitor.server.services.automaticprocessconfig.AutomaticProcessConfigService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,31 +37,35 @@ public class AutomaticProcessConfigController {
         this.automaticProcessConfigService = automaticProcessConfigService;
     }
 
-    @PutMapping(path = "/{processType}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(path = "/{processType}", consumes = MediaType.TEXT_PLAIN_VALUE)
     @Operation(summary = "Set the process config used by automatic executions")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Automatic process config was updated"),
         @ApiResponse(responseCode = "400", description = "Process config type does not match process type"),
         @ApiResponse(responseCode = "404", description = "Process config was not found")})
+    @PreAuthorize("true")
     public ResponseEntity<Void> updateAutomaticProcessConfig(
             @PathVariable @Parameter(description = "process type") ProcessType processType,
-            @RequestBody UUID configUuid,
-            @RequestHeader(MonitorApi.HEADER_USER_ID) String userId
-    ) {
-        Optional<UUID> updated = automaticProcessConfigService.update(configUuid, processType, userId);
+            @RequestBody String configUuid) {
+        Optional<UUID> updated = automaticProcessConfigService.update(UUID.fromString(configUuid), processType, SecurityContextHolder.getContext().getAuthentication().getName());
         return updated.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Get the process config used by automatic executions")
+    @Operation(summary = "Get the process configs currently used by automatic executions")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Automatic process config"),
-        @ApiResponse(responseCode = "404", description = "Automatic process config was not found")})
-    public ResponseEntity<UUID> getAutomaticProcessConfig(
-        @Parameter(description = "Process type") @RequestParam(name = "processType") ProcessType processType
-    ) {
-        return automaticProcessConfigService.get(processType)
-            .map(ResponseEntity::ok)
-            .orElseGet(() -> ResponseEntity.notFound().build());
+        @ApiResponse(responseCode = "200", description = "Current automatic process configs")})
+    @PreAuthorize("true")
+    public ResponseEntity<List<AutomaticProcessConfigInfos>> getAutomaticProcessConfigs() {
+        return ResponseEntity.ok(automaticProcessConfigService.getActives());
+    }
+
+    @GetMapping(path = "/history", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get the history of automatic process configs changes")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Automatic process configs history")})
+    @PreAuthorize("true")
+    public ResponseEntity<List<AutomaticProcessConfigInfos>> getAutomaticProcessConfigsHistory() {
+        return ResponseEntity.ok(automaticProcessConfigService.getHistory());
     }
 }

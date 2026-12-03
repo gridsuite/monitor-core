@@ -94,6 +94,18 @@ class NotificationServiceTest {
     }
 
     @Test
+    void sendAutomaticProcessConfigUpdateMessage() {
+        notificationService.sendAutomaticProcessConfigUpdateMessage();
+
+        verify(publisher).send(
+            eq(PUBLISH_MONITOR_UPDATE_OUT_0),
+            argThat((Message<?> message) ->
+                message.getPayload().equals("") &&
+                    "AUTOMATIC_PROCESS_CONFIG_UPDATED".equals(message.getHeaders().get(UPDATE_TYPE)))
+        );
+    }
+
+    @Test
     void sendProcessCancelMessage() {
         notificationService.sendProcessCancelMessage(executionId);
 

@@ -7,6 +7,9 @@
 package org.gridsuite.monitor.server.services.automaticprocessconfig;
 
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
+import org.gridsuite.monitor.server.clients.DirectoryRestClient;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +17,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,11 +36,17 @@ class AutomaticProcessConfigServiceTest {
     @Mock
     private AutomaticProcessConfigTxService automaticProcessConfigTxService;
 
+    @Mock
+    private DirectoryRestClient directoryRestClient;
+
+    @Mock
+    private NotificationService notificationService;
+
     private AutomaticProcessConfigService automaticProcessConfigService;
 
     @BeforeEach
     void setUp() {
-        automaticProcessConfigService = new AutomaticProcessConfigService(automaticProcessConfigTxService);
+        automaticProcessConfigService = new AutomaticProcessConfigService(automaticProcessConfigTxService, directoryRestClient, notificationService);
     }
 
     @Test
@@ -46,6 +58,7 @@ class AutomaticProcessConfigServiceTest {
         assertThat(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).isEqualTo(expected);
 
         verify(automaticProcessConfigTxService).update(configUuid, ProcessType.LOADFLOW, "admin");
+        verify(notificationService).sendAutomaticProcessConfigUpdateMessage();
     }
 
     @Test
@@ -57,5 +70,27 @@ class AutomaticProcessConfigServiceTest {
         assertThat(automaticProcessConfigService.get(ProcessType.SECURITY_ANALYSIS)).isEqualTo(expected);
 
         verify(automaticProcessConfigTxService).get(ProcessType.SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void getActivesWithNames() {
+        UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigInfos infos = new AutomaticProcessConfigInfos(configUuid, null, ProcessType.LOADFLOW, Instant.now(), "admin");
+        when(automaticProcessConfigTxService.getActives()).thenReturn(List.of(infos));
+        when(directoryRestClient.getElementNames(List.of(configUuid))).thenReturn(Map.of(configUuid, "my config"));
+
+        assertThat(automaticProcessConfigService.getActives())
+            .containsExactly(infos.withProcessConfigName("my config"));
+    }
+
+    @Test
+    void getHistoryWithNames() {
+        UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigInfos infos = new AutomaticProcessConfigInfos(configUuid, null, ProcessType.LOADFLOW, Instant.now(), "admin");
+        when(automaticProcessConfigTxService.getHistory()).thenReturn(List.of(infos, infos));
+        when(directoryRestClient.getElementNames(List.of(configUuid))).thenReturn(Map.of(configUuid, "my config"));
+
+        assertThat(automaticProcessConfigService.getHistory())
+            .containsExactly(infos.withProcessConfigName("my config"), infos.withProcessConfigName("my config"));
     }
 }

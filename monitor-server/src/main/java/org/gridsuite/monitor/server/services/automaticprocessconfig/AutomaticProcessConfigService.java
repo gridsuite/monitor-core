@@ -10,9 +10,11 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.clients.DirectoryRestClient;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
 import org.gridsuite.monitor.server.messaging.NotificationService;
+import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @author Antoine Bouhours <antoine.bouhours at rte-france.com>
@@ -22,13 +24,16 @@ public class AutomaticProcessConfigService {
     private final AutomaticProcessConfigTxService automaticProcessConfigTxService;
     private final DirectoryRestClient directoryRestClient;
     private final NotificationService notificationService;
+    private final UserIdentityService userIdentityService;
 
     public AutomaticProcessConfigService(AutomaticProcessConfigTxService automaticProcessConfigTxService,
                                          DirectoryRestClient directoryRestClient,
-                                         NotificationService notificationService) {
+                                         NotificationService notificationService,
+                                         UserIdentityService userIdentityService) {
         this.automaticProcessConfigTxService = automaticProcessConfigTxService;
         this.directoryRestClient = directoryRestClient;
         this.notificationService = notificationService;
+        this.userIdentityService = userIdentityService;
     }
 
     public Optional<UUID> update(UUID configUuid, ProcessType processType, String user) {
@@ -44,21 +49,40 @@ public class AutomaticProcessConfigService {
     }
 
     public List<AutomaticProcessConfigInfos> getHistory() {
-        return withDirectoryNames(automaticProcessConfigTxService.getHistory());
+        return withResolvedNames(automaticProcessConfigTxService.getHistory());
     }
 
     public List<AutomaticProcessConfigInfos> getActives() {
-        return withDirectoryNames(automaticProcessConfigTxService.getActives());
+        return withResolvedNames(automaticProcessConfigTxService.getActives());
     }
 
-    private List<AutomaticProcessConfigInfos> withDirectoryNames(List<AutomaticProcessConfigInfos> infos) {
+    private List<AutomaticProcessConfigInfos> withResolvedNames(List<AutomaticProcessConfigInfos> infos) {
         if (infos.isEmpty()) {
             return infos;
         }
+
+        return withChangedByFullNames(withProcessConfigNames(infos));
+    }
+
+    private List<AutomaticProcessConfigInfos> withProcessConfigNames(List<AutomaticProcessConfigInfos> infos) {
         List<UUID> processConfigUuids = infos.stream().map(AutomaticProcessConfigInfos::processConfigUuid).distinct().toList();
-        Map<UUID, String> processConfigNamesMap = Objects.requireNonNullElse(directoryRestClient.getElementNames(processConfigUuids), Collections.emptyMap());
-        return infos.stream()
-            .map(info -> info.withProcessConfigName(processConfigNamesMap.get(info.processConfigUuid())))
-            .toList();
+
+        Map<UUID, String> processConfigNames = Objects.requireNonNullElse(directoryRestClient.getElementNames(processConfigUuids), Collections.emptyMap());
+
+        return infos.stream().map(info -> info.withProcessConfigName(processConfigNames.get(info.processConfigUuid()))).toList();
+    }
+
+    private List<AutomaticProcessConfigInfos> withChangedByFullNames(List<AutomaticProcessConfigInfos> infos) {
+        Set<String> userIds = infos.stream().map(AutomaticProcessConfigInfos::changedBy).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<String, String> userFullNames = userIdentityService.getFullNames(userIds);
+
+        return infos.stream().map(info -> {
+            String userId = info.changedBy();
+            if (userId == null) {
+                return info;
+            }
+
+            return info.withChangedBy(userFullNames.getOrDefault(userId, userId));
+        }).toList();
     }
 }

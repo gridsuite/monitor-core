@@ -39,7 +39,8 @@ public record ProcessExecution(
     UUID reportId,
     @NotNull
     String userId,
-    String userIdentity
+    String userIdentity,
+    boolean retained
 ) {
     public ProcessExecution withUserIdentity(String userIdentity) {
         return new ProcessExecution(
@@ -55,7 +56,8 @@ public record ProcessExecution(
                 completedAt,
                 reportId,
                 userId,
-                userIdentity
+                userIdentity,
+                retained
         );
     }
 }

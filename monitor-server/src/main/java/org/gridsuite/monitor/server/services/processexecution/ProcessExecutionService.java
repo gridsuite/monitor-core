@@ -187,11 +187,24 @@ public class ProcessExecutionService {
     }
 
     public Optional<ProcessExecution> getExecution(UUID executionId) {
+        return processExecutionTxService.getExecution(executionId);
+    }
+
+    public Optional<ProcessExecution> getExecutionWithUserIdentity(UUID executionId) {
         Optional<ProcessExecution> processExecution = processExecutionTxService.getExecution(executionId);
         return processExecution.map(execution -> {
             UserIdentities userIdentities = userIdentityRestClient.getUserIdentities(List.of(execution.userId()));
             return execution.withUserIdentity(getFullName(userIdentities, execution.userId()));
         });
+    }
+
+    public Optional<UUID> updateExecutionRetained(UUID executionId, boolean retained) {
+        return processExecutionTxService.updateExecutionRetained(executionId, retained)
+            .map(execution -> {
+                notificationService.sendProcessUpdatedMessage(
+                    PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));
+                return execution.id();
+            });
     }
 
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {

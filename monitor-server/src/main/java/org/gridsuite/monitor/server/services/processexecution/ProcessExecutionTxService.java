@@ -16,6 +16,8 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionStepEntity;
+import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionMapper;
 import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionStepMapper;
 import org.gridsuite.monitor.server.repositories.ProcessExecutionRepository;
@@ -37,6 +39,7 @@ import java.util.UUID;
 public class ProcessExecutionTxService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ProcessExecutionTxService.class);
+    private static final String EXECUTION_RETAINED_MESSAGE = "This execution is protected from deletion.";
 
     private final ProcessExecutionRepository processExecutionRepository;
     private final ProcessExecutionStepMapper processExecutionStepMapper;
@@ -227,6 +230,19 @@ public class ProcessExecutionTxService {
             .map(processExecutionMapper::toDto);
     }
 
+    @Transactional
+    public Optional<ProcessExecution> updateExecutionRetained(UUID executionId, boolean retained) {
+        return processExecutionRepository.findById(executionId).map(execution -> {
+            execution.setRetained(retained);
+            return processExecutionMapper.toDto(processExecutionRepository.save(execution));
+        });
+    }
+
+    public Optional<Boolean> getExecutionRetained(UUID executionId) {
+        return processExecutionRepository.findById(executionId)
+            .map(ProcessExecutionEntity::isRetained);
+    }
+
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {
         return processExecutionRepository.findById(executionId)
             .map(execution -> Optional.ofNullable(execution.getSteps()).orElse(List.of()).stream()
@@ -243,6 +259,9 @@ public class ProcessExecutionTxService {
         }
 
         ProcessExecutionEntity entity = opt.get();
+        if (entity.isRetained()) {
+            throw new MonitorServerException(MonitorServerBusinessErrorCode.EXECUTION_RETAINED, EXECUTION_RETAINED_MESSAGE);
+        }
         ProcessDeletionInfos infos = ProcessDeletionInfos.fromProcessExecutionEntity(entity);
 
         processExecutionRepository.delete(entity);

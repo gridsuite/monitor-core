@@ -24,7 +24,8 @@ import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
 import org.gridsuite.monitor.server.dto.useridentity.UserIdentities;
 import org.gridsuite.monitor.server.dto.useridentity.UserIdentity;
-import org.gridsuite.monitor.server.messaging.NotificationService;
+import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
+import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +55,10 @@ import static org.mockito.Mockito.*;
 class ProcessExecutionServiceTest {
 
     @Mock
-    private NotificationService notificationService;
+    private FrontendNotificationService frontendNotificationService;
+
+    @Mock
+    private WorkerNotificationService workerNotificationService;
 
     @Mock
     private ReportRestClient reportRestClient;
@@ -105,14 +109,14 @@ class ProcessExecutionServiceTest {
         Optional<UUID> result = processExecutionService.executeProcess(caseUuid, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
 
         assertThat(result).isNotEmpty();
-        verify(notificationService).sendProcessRunMessage(
+        verify(workerNotificationService).sendProcessRunMessage(
             eq(caseUuid),
             eq(securityAnalysisConfig),
             eq(result.get()),
             any(UUID.class),
             eq(debugFileLocation)
         );
-        verify(notificationService).sendProcessUpdatedMessage(any(UpdateProcessType.class), any(UUID.class), any(ProcessType.class));
+        verify(frontendNotificationService).sendProcessUpdatedMessage(any(UpdateProcessType.class), any(UUID.class), any(ProcessType.class));
     }
 
     @Test
@@ -122,7 +126,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.failExecutionFromDeadLetter(executionId, ProcessType.SHORT_CIRCUIT, failureMessage);
 
         verify(processExecutionTxService).failExecutionFromDeadLetter(executionId, failureMessage);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SHORT_CIRCUIT);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SHORT_CIRCUIT);
     }
 
     @Test
@@ -136,7 +140,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
 
         verify(processExecutionTxService).updateExecution(executionId, update);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -150,7 +154,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
 
         verify(processExecutionTxService).updateExecution(executionId, update);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
         verify(processExecutionTxService).deleteExecutionSteps(executionId);
         verify(processExecutionTxService).clearResourceReferences(executionId);
     }
@@ -166,7 +170,7 @@ class ProcessExecutionServiceTest {
         verify(processExecutionTxService, never()).getProcessDeletionInfos(any(UUID.class));
         verify(processExecutionTxService, never()).deleteExecutionSteps(any(UUID.class));
         verify(processExecutionTxService, never()).clearResourceReferences(any(UUID.class));
-        verify(notificationService, never()).sendProcessUpdatedMessage(any(UpdateProcessType.class), any(UUID.class), any(ProcessType.class));
+        verify(frontendNotificationService, never()).sendProcessUpdatedMessage(any(UpdateProcessType.class), any(UUID.class), any(ProcessType.class));
     }
 
     @Test
@@ -202,7 +206,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateStepStatus(executionId, ProcessType.SECURITY_ANALYSIS, step);
 
         verify(processExecutionTxService).updateStepStatus(executionId, step);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -225,7 +229,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateStepsStatuses(executionId, ProcessType.SECURITY_ANALYSIS, steps);
 
         verify(processExecutionTxService).updateStepsStatuses(executionId, steps);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -542,7 +546,7 @@ class ProcessExecutionServiceTest {
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.NOT_FOUND);
-        verifyNoInteractions(notificationService);
+        verifyNoInteractions(frontendNotificationService, workerNotificationService);
         verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
     }
 
@@ -558,8 +562,8 @@ class ProcessExecutionServiceTest {
             update.getStatus() == ProcessStatus.CANCELED && update.getCompletedAt() != null));
         verify(processExecutionTxService).deleteExecutionSteps(executionId);
         verify(processExecutionTxService).clearResourceReferences(executionId);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
-        verify(notificationService).sendProcessCancelMessage(executionId);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(workerNotificationService).sendProcessCancelMessage(executionId);
     }
 
     @Test
@@ -570,8 +574,8 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.CANCEL_REQUESTED);
         verify(processExecutionTxService).updateExecutionStatus(executionId, ProcessStatus.CANCELING);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
-        verify(notificationService).sendProcessCancelMessage(executionId);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(workerNotificationService).sendProcessCancelMessage(executionId);
     }
 
     @Test
@@ -582,7 +586,7 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.ALREADY_CANCELED);
         verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
-        verify(notificationService).sendProcessCancelMessage(executionId);
+        verify(workerNotificationService).sendProcessCancelMessage(executionId);
     }
 
     @Test
@@ -593,7 +597,7 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.ALREADY_CANCELING);
         verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
-        verify(notificationService).sendProcessCancelMessage(executionId);
+        verify(workerNotificationService).sendProcessCancelMessage(executionId);
     }
 
     @Test
@@ -604,7 +608,7 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.NOT_CANCELLABLE);
         verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
-        verifyNoInteractions(notificationService);
+        verifyNoInteractions(frontendNotificationService, workerNotificationService);
     }
 
     @Test
@@ -615,6 +619,6 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.NOT_CANCELLABLE);
         verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
-        verifyNoInteractions(notificationService);
+        verifyNoInteractions(frontendNotificationService, workerNotificationService);
     }
 }

@@ -6,9 +6,9 @@
  */
 package org.gridsuite.monitor.server.services.processexecution;
 
-import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -20,19 +20,21 @@ import java.util.UUID;
 @Component
 @ConditionalOnProperty(prefix = "monitor.automatic-execution", name = "case-uuid")
 public class AutomaticProcessExecutionScheduler {
-    private final NotificationService notificationService;
+    private static final String PUBLISH_AUTOMATIC_EXECUTION_OUT_0 = "publishAutomaticExecution-out-0";
+
+    private final StreamBridge publisher;
     private final UUID caseUuid;
 
     public AutomaticProcessExecutionScheduler(
-        NotificationService notificationService,
+        StreamBridge publisher,
         @Value("${monitor.automatic-execution.case-uuid}") UUID caseUuid
     ) {
-        this.notificationService = notificationService;
+        this.publisher = publisher;
         this.caseUuid = caseUuid;
     }
 
     @Scheduled(fixedRateString = "${monitor.automatic-execution.interval:PT30M}")
     public void publishAutomaticExecution() {
-        notificationService.sendAutomaticExecutionMessage(caseUuid);
+        publisher.send(PUBLISH_AUTOMATIC_EXECUTION_OUT_0, caseUuid.toString());
     }
 }

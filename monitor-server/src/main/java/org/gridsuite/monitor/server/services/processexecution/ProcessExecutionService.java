@@ -22,7 +22,8 @@ import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.useridentity.UserIdentities;
 import org.gridsuite.monitor.server.dto.useridentity.UserIdentity;
-import org.gridsuite.monitor.server.messaging.NotificationService;
+import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
+import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
 import org.springframework.stereotype.Service;
@@ -47,20 +48,23 @@ import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcess
 public class ProcessExecutionService {
 
     private final ProcessExecutionTxService processExecutionTxService;
-    private final NotificationService notificationService;
+    private final FrontendNotificationService frontendNotificationService;
+    private final WorkerNotificationService workerNotificationService;
     private final ReportRestClient reportRestClient;
     private final ResultService resultService;
     private final S3RestClient s3RestClient;
     private final UserIdentityRestClient userIdentityRestClient;
 
     public ProcessExecutionService(ProcessExecutionTxService processExecutionTxService,
-                                   NotificationService notificationService,
+                                   FrontendNotificationService frontendNotificationService,
+                                   WorkerNotificationService workerNotificationService,
                                    ReportRestClient reportRestClient,
                                    ResultService resultService,
                                    S3RestClient s3RestClient,
                                    UserIdentityRestClient userIdentityRestClient) {
         this.processExecutionTxService = processExecutionTxService;
-        this.notificationService = notificationService;
+        this.frontendNotificationService = frontendNotificationService;
+        this.workerNotificationService = workerNotificationService;
         this.reportRestClient = reportRestClient;
         this.resultService = resultService;
         this.s3RestClient = s3RestClient;
@@ -85,7 +89,7 @@ public class ProcessExecutionService {
             return Optional.empty();
         }
 
-        notificationService.sendProcessRunMessage(
+        workerNotificationService.sendProcessRunMessage(
             caseUuid,
             result.get().processConfig(),
             executionId,
@@ -93,7 +97,7 @@ public class ProcessExecutionService {
             result.get().debugLocationFile()
         );
 
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, result.get().processConfig().processType());
+        frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, result.get().processConfig().processType());
 
         return Optional.of(executionId);
     }
@@ -108,22 +112,22 @@ public class ProcessExecutionService {
             processExecutionTxService.deleteExecutionSteps(executionId);
             processExecutionTxService.clearResourceReferences(executionId);
         }
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
+        frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
     }
 
     public void failExecutionFromDeadLetter(UUID executionId, ProcessType processType, String failureMessage) {
         processExecutionTxService.failExecutionFromDeadLetter(executionId, failureMessage);
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
+        frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
     }
 
     public void updateStepStatus(UUID executionId, ProcessType processType, ProcessExecutionStep processExecutionStep) {
         processExecutionTxService.updateStepStatus(executionId, processExecutionStep);
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
+        frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
     }
 
     public void updateStepsStatuses(UUID executionId, ProcessType processType, List<ProcessExecutionStep> processExecutionSteps) {
         processExecutionTxService.updateStepsStatuses(executionId, processExecutionSteps);
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
+        frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
     }
 
     public ReportPage getLogs(UUID reportId, String messageFilter, Set<String> severityLevelsFilter, int page, int size) {
@@ -230,23 +234,23 @@ public class ProcessExecutionService {
                 ProcessType processType = ProcessType.valueOf(execution.type());
                 updateExecutionStatus(executionId, processType,
                     new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, Instant.now()));
-                notificationService.sendProcessCancelMessage(executionId);
+                workerNotificationService.sendProcessCancelMessage(executionId);
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case RUNNING -> {
                 processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
-                notificationService.sendProcessCancelMessage(executionId);
-                notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.valueOf(execution.type()));
+                workerNotificationService.sendProcessCancelMessage(executionId);
+                frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.valueOf(execution.type()));
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case CANCELED -> {
                 // sanity check in case the status was updated but the worker is still running
-                notificationService.sendProcessCancelMessage(executionId);
+                workerNotificationService.sendProcessCancelMessage(executionId);
                 yield CancelProcessResult.ALREADY_CANCELED;
             }
             case CANCELING -> {
                 // sanity check in case the status was updated but the worker is still running
-                notificationService.sendProcessCancelMessage(executionId);
+                workerNotificationService.sendProcessCancelMessage(executionId);
                 yield CancelProcessResult.ALREADY_CANCELING;
             }
             case COMPLETED, FAILED -> CancelProcessResult.NOT_CANCELLABLE;

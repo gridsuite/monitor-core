@@ -3,7 +3,7 @@ spring:
     name: monitor-server
   cloud:
     function:
-      definition: consumeMonitorWorkerUpdate;consumeAutomaticExecution
+      definition: consumeMonitorWorkerUpdate;consumeAutomaticExecution;consumeSecurityAnalysisRunDlq;consumeLoadFlowRunDlq;consumeShortCircuitRunDlq
     stream:
       bindings:
         publishRunSecurityAnalysis-out-0:
@@ -24,6 +24,15 @@ spring:
         consumeAutomaticExecution-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.automatic-execution
           group: monitorAutomaticExecutionGroup
+        consumeSecurityAnalysisRunDlq-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.securityanalysis.run.dlx
+          group: dlq
+        consumeLoadFlowRunDlq-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.loadflow.run.dlx
+          group: dlq
+        consumeShortCircuitRunDlq-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.shortcircuit.run.dlx
+          group: dlq
       output-bindings: publishRunSecurityAnalysis-out-0;publishRunLoadFlow-out-0;publishRunShortCircuit-out-0;publishMonitorUpdate-out-0;publishAutomaticExecution-out-0
 
 monitor:
@@ -32,6 +41,9 @@ monitor:
     case-uuid: 'f0d7fc6c-058d-4d77-b954-4b0f630eaa5b'
 
 powsybl-ws:
+  autoconfigure:
+    authorization-system:
+      enable: true
   database:
     queryBegin: '&'
     customQuery: ${powsybl-ws.database.customQueryBegin}reWriteBatchedInserts=true

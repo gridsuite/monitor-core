@@ -21,7 +21,6 @@ import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
-import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
@@ -42,7 +41,6 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_STEPS_UPDATED;
 import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_UPDATED;
-import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.EXECUTION_RETAINED;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -387,21 +385,6 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
-    void deleteRetainedExecutionShouldThrowBusinessException() {
-        MonitorServerException expectedException = new MonitorServerException(EXECUTION_RETAINED, "This execution is protected from deletion.");
-        when(processExecutionTxService.deleteExecution(executionId)).thenThrow(expectedException);
-
-        MonitorServerException exception = assertThrows(
-            MonitorServerException.class,
-            () -> processExecutionService.deleteExecution(executionId)
-        );
-
-        assertThat(exception.getBusinessErrorCode()).isEqualTo(EXECUTION_RETAINED);
-        verify(processExecutionTxService).deleteExecution(executionId);
-        verifyNoInteractions(reportRestClient, resultService, s3RestClient);
-    }
-
-    @Test
     void deleteExecutionShouldReturnFalseWhenExecutionNotFound() {
         when(processExecutionTxService.deleteExecution(executionId)).thenReturn(Optional.empty());
 
@@ -507,7 +490,7 @@ class ProcessExecutionServiceTest {
         when(userIdentityService.getFullName(userId)).thenReturn("titi tutu");
         when(processExecution.withUserIdentity("titi tutu")).thenReturn(processExecutionWithUserIdentity);
 
-        Optional<ProcessExecution> result = processExecutionService.getExecutionWithUserIdentity(executionId);
+        Optional<ProcessExecution> result = processExecutionService.getExecution(executionId);
 
         assertThat(result).contains(processExecutionWithUserIdentity);
         verify(processExecutionTxService).getExecution(executionId);
@@ -518,7 +501,7 @@ class ProcessExecutionServiceTest {
     void getExecutionNotFoundReturnsEmpty() {
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.empty());
 
-        Optional<ProcessExecution> result = processExecutionService.getExecutionWithUserIdentity(executionId);
+        Optional<ProcessExecution> result = processExecutionService.getExecution(executionId);
 
         assertThat(result).isEmpty();
         verify(processExecutionTxService).getExecution(executionId);

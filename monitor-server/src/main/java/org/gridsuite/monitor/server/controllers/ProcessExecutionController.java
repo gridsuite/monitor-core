@@ -22,7 +22,6 @@ import org.gridsuite.monitor.server.dto.processexecution.CsvExportRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
-import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.springdoc.core.annotations.ParameterObject;
@@ -40,8 +39,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.EXECUTION_RETAINED;
-
 /**
  * @author Antoine Bouhours <antoine.bouhours at rte-france.com>
  */
@@ -51,8 +48,6 @@ import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.
 public class ProcessExecutionController {
 
     private final ProcessExecutionService processExecutionService;
-
-    public static final String EXECUTION_RETAINED_MESSAGE = "This execution is protected from deletion.";
 
     public ProcessExecutionController(ProcessExecutionService processExecutionService) {
         this.processExecutionService = processExecutionService;
@@ -193,7 +188,7 @@ public class ProcessExecutionController {
                            @ApiResponse(responseCode = "404", description = "execution id was not found")})
     @PreAuthorize("true")
     public ResponseEntity<ProcessExecution> getExecution(@Parameter(description = "Execution UUID") @PathVariable UUID executionId) {
-        Optional<ProcessExecution> execution = processExecutionService.getExecutionWithUserIdentity(executionId);
+        Optional<ProcessExecution> execution = processExecutionService.getExecution(executionId);
         return execution.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
@@ -245,11 +240,8 @@ public class ProcessExecutionController {
                            @ApiResponse(responseCode = "409", description = "Execution is not in a terminal state")})
     @PreAuthorize("true")
     public ResponseEntity<Void> deleteExecution(@PathVariable UUID executionId) {
-        Optional<ProcessExecution> execution = processExecutionService.getExecution(executionId);
-        if (execution.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        ProcessStatus status = execution.map(ProcessExecution::status).orElse(null);
+        ProcessStatus status = processExecutionService.getExecutionStatus(executionId).orElse(null);
+
         if (status == null) {
             return ResponseEntity.notFound().build();
         }
@@ -257,9 +249,6 @@ public class ProcessExecutionController {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
 
-        if (execution.get().retained()) {
-            throw new MonitorServerException(EXECUTION_RETAINED, EXECUTION_RETAINED_MESSAGE);
-        }
         Optional<UUID> deletedExecutionId = processExecutionService.deleteExecution(executionId);
         return deletedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }

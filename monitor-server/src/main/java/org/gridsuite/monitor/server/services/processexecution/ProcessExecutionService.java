@@ -180,10 +180,6 @@ public class ProcessExecutionService {
     }
 
     public Optional<ProcessExecution> getExecution(UUID executionId) {
-        return processExecutionTxService.getExecution(executionId);
-    }
-
-    public Optional<ProcessExecution> getExecutionWithUserIdentity(UUID executionId) {
         Optional<ProcessExecution> processExecution = processExecutionTxService.getExecution(executionId);
         return processExecution.map(execution -> execution.withUserIdentity(userIdentityService.getFullName(execution.userId())));
     }

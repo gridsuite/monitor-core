@@ -6,6 +6,7 @@
  */
 package org.gridsuite.monitor.server.services.processexecution;
 
+import lombok.extern.slf4j.Slf4j;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
@@ -23,8 +24,6 @@ import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionSte
 import org.gridsuite.monitor.server.repositories.ProcessExecutionRepository;
 import org.gridsuite.monitor.server.services.processconfig.ProcessConfigService;
 import org.gridsuite.monitor.server.utils.S3PathResolver;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,11 +33,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class ProcessExecutionTxService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ProcessExecutionTxService.class);
     private static final String EXECUTION_RETAINED_MESSAGE = "This execution is protected from deletion.";
 
     private final ProcessExecutionRepository processExecutionRepository;
@@ -105,7 +104,7 @@ public class ProcessExecutionTxService {
     public boolean updateExecution(UUID executionId, ProcessExecutionStatusUpdate payload) {
         return processExecutionRepository.findById(executionId).map(execution -> {
             if (!isStatusUpdateAllowed(execution, payload.getStatus())) {
-                LOGGER.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), payload.getStatus());
+                log.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), payload.getStatus());
                 return false;
             }
             execution.setStatus(payload.getStatus());
@@ -121,7 +120,7 @@ public class ProcessExecutionTxService {
             processExecutionRepository.save(execution);
             return true;
         }).orElseGet(() -> {
-            LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
+            log.warn("Execution {} not found in DB, ignoring status update", executionId);
             return false;
         });
     }
@@ -133,14 +132,12 @@ public class ProcessExecutionTxService {
     public void updateExecutionStatus(UUID executionId, ProcessStatus status) {
         processExecutionRepository.findById(executionId).ifPresentOrElse(execution -> {
             if (!isStatusUpdateAllowed(execution, status)) {
-                LOGGER.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), status);
+                log.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), status);
                 return;
             }
             execution.setStatus(status);
             processExecutionRepository.save(execution);
-        }, () -> {
-            LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
-        });
+        }, () -> log.warn("Execution {} not found in DB, ignoring status update", executionId));
     }
 
     private boolean isStatusUpdateAllowed(ProcessExecutionEntity execution, ProcessStatus requested) {
@@ -151,7 +148,7 @@ public class ProcessExecutionTxService {
     @Transactional
     public void failExecutionFromDeadLetter(UUID executionId, String failureMessage) {
         processExecutionRepository.findById(executionId).ifPresentOrElse(execution -> markExecutionFailed(execution, failureMessage),
-            () -> LOGGER.warn("Execution {} not found in DB, ignoring dead-letter message", executionId));
+            () -> log.warn("Execution {} not found in DB, ignoring dead-letter message", executionId));
     }
 
     private void markExecutionFailed(ProcessExecutionEntity execution, String failureMessage) {
@@ -187,7 +184,7 @@ public class ProcessExecutionTxService {
             ProcessExecutionStepEntity stepEntity = processExecutionStepMapper.toEntity(processExecutionStep);
             updateStep(execution, stepEntity);
             processExecutionRepository.save(execution);
-        }, () -> LOGGER.warn("Execution {} not found in DB, ignoring step update", executionId));
+        }, () -> log.warn("Execution {} not found in DB, ignoring step update", executionId));
     }
 
     @Transactional
@@ -198,7 +195,7 @@ public class ProcessExecutionTxService {
                 updateStep(execution, stepEntity);
             });
             processExecutionRepository.save(execution);
-        }, () -> LOGGER.warn("Execution {} not found in DB, ignoring steps update", executionId));
+        }, () -> log.warn("Execution {} not found in DB, ignoring steps update", executionId));
     }
 
     public Optional<UUID> getReportId(UUID executionId) {
@@ -236,11 +233,6 @@ public class ProcessExecutionTxService {
             execution.setRetained(retained);
             return processExecutionMapper.toDto(processExecutionRepository.save(execution));
         });
-    }
-
-    public Optional<Boolean> getExecutionRetained(UUID executionId) {
-        return processExecutionRepository.findById(executionId)
-            .map(ProcessExecutionEntity::isRetained);
     }
 
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {
@@ -298,7 +290,7 @@ public class ProcessExecutionTxService {
                     if (isStatusUpdateAllowed(existingStep, stepEntity.getStatus())) {
                         processExecutionStepMapper.updateEntityFromEntity(stepEntity, existingStep);
                     } else {
-                        LOGGER.error("Forbidden status transition for step {}: {} -> {}, update ignored", existingStep.getId(), existingStep.getStatus(), stepEntity.getStatus());
+                        log.error("Forbidden status transition for step {}: {} -> {}, update ignored", existingStep.getId(), existingStep.getStatus(), stepEntity.getStatus());
                     }
                 },
                 () -> steps.add(stepEntity));

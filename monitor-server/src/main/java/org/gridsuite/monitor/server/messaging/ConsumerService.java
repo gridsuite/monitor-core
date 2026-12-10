@@ -14,6 +14,7 @@ import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdat
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.messaging.ProcessRunMessage;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.services.processexecution.AutomaticProcessExecutionService;
 import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionService;
 import org.slf4j.Logger;
@@ -70,7 +71,7 @@ public class ConsumerService {
             ProcessType processType = ProcessType.valueOf(processTypeStr);
 
             switch (messageType) {
-                case EXECUTION_STATUS_UPDATE -> handleExecutionStatusUpdate(executionId, processType, message);
+                case EXECUTION_STATUS_UPDATE -> handleExecutionStatusUpdate(executionId, message);
                 case STEP_STATUS_UPDATE -> handleStepStatusUpdate(executionId, processType, message);
                 case STEPS_STATUSES_UPDATE -> handleStepsStatusesUpdate(executionId, processType, message);
                 default -> LOGGER.warn("Unknown message type: {}", messageType);
@@ -100,12 +101,12 @@ public class ConsumerService {
         String failureMessage = exceptionMessage == null || exceptionMessage.isBlank()
             ? DEAD_LETTER_FAILURE_MESSAGE
             : DEAD_LETTER_FAILURE_MESSAGE_WITH_EXCEPTION + exceptionMessage;
-        processExecutionService.failExecutionFromDeadLetter(runMessage.executionId(), runMessage.processType(), failureMessage);
+        processExecutionService.updateExecution(runMessage.executionId(), new ProcessExecutionUpdate.DeadLetterFailure(failureMessage));
     }
 
-    private void handleExecutionStatusUpdate(UUID executionId, ProcessType processType, Message<String> message) {
+    private void handleExecutionStatusUpdate(UUID executionId, Message<String> message) {
         ProcessExecutionStatusUpdate payload = parsePayload(message.getPayload(), ProcessExecutionStatusUpdate.class);
-        processExecutionService.updateExecutionStatus(executionId, processType, payload);
+        processExecutionService.updateExecution(executionId, new ProcessExecutionUpdate.Status(payload));
     }
 
     private void handleStepStatusUpdate(UUID executionId, ProcessType processType, Message<String> message) {

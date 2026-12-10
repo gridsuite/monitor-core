@@ -16,6 +16,7 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -116,13 +117,27 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
-    void failExecutionFromDeadLetterShouldForwardFailureMessageAndNotify() {
+    void failExecutionFromDeadLetterShouldNotifyWithPersistedProcessType() {
         String failureMessage = "Process execution was dead-lettered. Exception details: Connection refused";
+        ProcessExecutionUpdate update = new ProcessExecutionUpdate.DeadLetterFailure(failureMessage);
+        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(Optional.of(buildExecution(ProcessStatus.FAILED)));
 
-        processExecutionService.failExecutionFromDeadLetter(executionId, ProcessType.SHORT_CIRCUIT, failureMessage);
+        processExecutionService.updateExecution(executionId, update);
 
-        verify(processExecutionTxService).failExecutionFromDeadLetter(executionId, failureMessage);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SHORT_CIRCUIT);
+        var ordered = inOrder(processExecutionTxService, notificationService);
+        ordered.verify(processExecutionTxService).updateExecution(executionId, update);
+        ordered.verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void failExecutionFromDeadLetterShouldNotNotifyWhenUpdateWasIgnored() {
+        String failureMessage = "Connection refused";
+        ProcessExecutionUpdate update = new ProcessExecutionUpdate.DeadLetterFailure(failureMessage);
+        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(Optional.empty());
+
+        processExecutionService.updateExecution(executionId, update);
+
+        verifyNoInteractions(notificationService);
     }
 
     @Test
@@ -132,36 +147,36 @@ class ProcessExecutionServiceTest {
         String executionEnvName = "test-env";
 
         ProcessExecutionStatusUpdate update = new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, executionEnvName, startedAt, completedAt);
-        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(true);
-        processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
+        ProcessExecutionUpdate executionUpdate = new ProcessExecutionUpdate.Status(update);
+        when(processExecutionTxService.updateExecution(executionId, executionUpdate)).thenReturn(Optional.of(buildExecution(ProcessStatus.COMPLETED)));
+        processExecutionService.updateExecution(executionId, executionUpdate);
 
-        verify(processExecutionTxService).updateExecution(executionId, update);
+        verify(processExecutionTxService).updateExecution(executionId, executionUpdate);
         verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
-    void updateExecutionRetainedShouldDelegateAndNotify() {
-        ProcessExecution execution = ProcessExecution.builder()
-            .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
-            .build();
-        when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
+    void updateRetentionOfCanceledExecutionShouldNotifyWithoutCleaning() {
+        ProcessExecutionUpdate update = new ProcessExecutionUpdate.Retention(true);
+        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(Optional.of(buildExecution(ProcessStatus.CANCELED)));
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, true);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, update);
 
         assertThat(updatedExecutionId).contains(executionId);
-        verify(processExecutionTxService).updateExecutionRetained(executionId, true);
+        verify(processExecutionTxService).updateExecution(executionId, update);
+        verifyNoMoreInteractions(processExecutionTxService);
         verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
-    void updateExecutionRetainedShouldNotNotifyWhenExecutionNotFound() {
-        when(processExecutionTxService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+    void updateExecutionShouldNotNotifyWhenExecutionNotFound() {
+        ProcessExecutionUpdate update = new ProcessExecutionUpdate.Retention(false);
+        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(Optional.empty());
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, false);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, update);
 
         assertThat(updatedExecutionId).isEmpty();
-        verify(processExecutionTxService).updateExecutionRetained(executionId, false);
+        verify(processExecutionTxService).updateExecution(executionId, update);
         verifyNoInteractions(notificationService);
     }
 
@@ -172,23 +187,26 @@ class ProcessExecutionServiceTest {
         String executionEnvName = "test-env";
 
         ProcessExecutionStatusUpdate update = new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, executionEnvName, startedAt, completedAt);
-        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(true);
-        processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
+        ProcessExecutionUpdate executionUpdate = new ProcessExecutionUpdate.Status(update);
+        when(processExecutionTxService.updateExecution(executionId, executionUpdate)).thenReturn(Optional.of(buildExecution(ProcessStatus.CANCELED)));
+        processExecutionService.updateExecution(executionId, executionUpdate);
 
-        verify(processExecutionTxService).updateExecution(executionId, update);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
-        verify(processExecutionTxService).deleteExecutionSteps(executionId);
-        verify(processExecutionTxService).clearResourceReferences(executionId);
+        var ordered = inOrder(processExecutionTxService, notificationService);
+        ordered.verify(processExecutionTxService).updateExecution(executionId, executionUpdate);
+        ordered.verify(processExecutionTxService).deleteExecutionSteps(executionId);
+        ordered.verify(processExecutionTxService).clearResourceReferences(executionId);
+        ordered.verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
     void rejectedUpdateExecutionToCanceledStatusShouldNotCleanNorNotify() {
         ProcessExecutionStatusUpdate update = new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, Instant.now());
-        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(false);
+        ProcessExecutionUpdate executionUpdate = new ProcessExecutionUpdate.Status(update);
+        when(processExecutionTxService.updateExecution(executionId, executionUpdate)).thenReturn(Optional.empty());
 
-        processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
+        processExecutionService.updateExecution(executionId, executionUpdate);
 
-        verify(processExecutionTxService).updateExecution(executionId, update);
+        verify(processExecutionTxService).updateExecution(executionId, executionUpdate);
         verify(processExecutionTxService, never()).getProcessDeletionInfos(any(UUID.class));
         verify(processExecutionTxService, never()).deleteExecutionSteps(any(UUID.class));
         verify(processExecutionTxService, never()).clearResourceReferences(any(UUID.class));
@@ -199,8 +217,9 @@ class ProcessExecutionServiceTest {
     void deleteAfterCancelShouldNotCleanResourcesAgain() {
         // Simulate cancel: resources are cleaned and references nulled
         ProcessExecutionStatusUpdate cancelUpdate = new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, null);
-        when(processExecutionTxService.updateExecution(executionId, cancelUpdate)).thenReturn(true);
-        processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, cancelUpdate);
+        ProcessExecutionUpdate update = new ProcessExecutionUpdate.Status(cancelUpdate);
+        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(Optional.of(buildExecution(ProcessStatus.CANCELED)));
+        processExecutionService.updateExecution(executionId, update);
         verify(processExecutionTxService).clearResourceReferences(executionId);
 
         // Simulate delete: deleteExecution returns infos with null reportId and null debugFileLocation (already cleared)
@@ -577,19 +596,21 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.NOT_FOUND);
         verifyNoInteractions(notificationService);
-        verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
+        verify(processExecutionTxService, never()).updateExecution(any(), any());
     }
 
     @Test
     void cancelProcessShouldCancelImmediatelyWhenScheduled() {
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(buildExecution(ProcessStatus.SCHEDULED)));
-        when(processExecutionTxService.updateExecution(eq(executionId), any(ProcessExecutionStatusUpdate.class))).thenReturn(true);
+        when(processExecutionTxService.updateExecution(eq(executionId), any(ProcessExecutionUpdate.Status.class)))
+            .thenReturn(Optional.of(buildExecution(ProcessStatus.CANCELED)));
 
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.CANCEL_REQUESTED);
         verify(processExecutionTxService).updateExecution(eq(executionId), argThat(update ->
-            update.getStatus() == ProcessStatus.CANCELED && update.getCompletedAt() != null));
+            update instanceof ProcessExecutionUpdate.Status status
+                && status.payload().getStatus() == ProcessStatus.CANCELED && status.payload().getCompletedAt() != null));
         verify(processExecutionTxService).deleteExecutionSteps(executionId);
         verify(processExecutionTxService).clearResourceReferences(executionId);
         verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
@@ -599,13 +620,37 @@ class ProcessExecutionServiceTest {
     @Test
     void cancelProcessShouldSendCancelMessageWhenRunning() {
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(buildExecution(ProcessStatus.RUNNING)));
+        ProcessExecutionUpdate update = new ProcessExecutionUpdate.Status(
+            new ProcessExecutionStatusUpdate(ProcessStatus.CANCELING, null, null, null));
+        when(processExecutionTxService.updateExecution(executionId, update)).thenReturn(Optional.of(buildExecution(ProcessStatus.CANCELING)));
 
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.CANCEL_REQUESTED);
-        verify(processExecutionTxService).updateExecutionStatus(executionId, ProcessStatus.CANCELING);
-        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
-        verify(notificationService).sendProcessCancelMessage(executionId);
+        var ordered = inOrder(processExecutionTxService, notificationService);
+        ordered.verify(processExecutionTxService).updateExecution(executionId, update);
+        ordered.verify(notificationService).sendProcessCancelMessage(executionId);
+        ordered.verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void cancelProcessShouldNotNotifyWhenRunningExecutionCompletesBeforeUpdate() {
+        when(processExecutionTxService.getExecution(executionId))
+            .thenReturn(Optional.of(buildExecution(ProcessStatus.RUNNING)), Optional.of(buildExecution(ProcessStatus.COMPLETED)));
+        when(processExecutionTxService.updateExecution(eq(executionId), any(ProcessExecutionUpdate.Status.class))).thenReturn(Optional.empty());
+
+        assertThat(processExecutionService.cancelProcess(executionId)).isEqualTo(CancelProcessResult.NOT_CANCELLABLE);
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void cancelProcessShouldNotNotifyWhenRunningExecutionDisappearsBeforeUpdate() {
+        when(processExecutionTxService.getExecution(executionId))
+            .thenReturn(Optional.of(buildExecution(ProcessStatus.RUNNING)), Optional.empty());
+        when(processExecutionTxService.updateExecution(eq(executionId), any(ProcessExecutionUpdate.Status.class))).thenReturn(Optional.empty());
+
+        assertThat(processExecutionService.cancelProcess(executionId)).isEqualTo(CancelProcessResult.NOT_FOUND);
+        verifyNoInteractions(notificationService);
     }
 
     @Test
@@ -615,7 +660,7 @@ class ProcessExecutionServiceTest {
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.ALREADY_CANCELED);
-        verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
+        verify(processExecutionTxService, never()).updateExecution(any(), any());
         verify(notificationService).sendProcessCancelMessage(executionId);
     }
 
@@ -626,7 +671,7 @@ class ProcessExecutionServiceTest {
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.ALREADY_CANCELING);
-        verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
+        verify(processExecutionTxService, never()).updateExecution(any(), any());
         verify(notificationService).sendProcessCancelMessage(executionId);
     }
 
@@ -637,7 +682,7 @@ class ProcessExecutionServiceTest {
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.NOT_CANCELLABLE);
-        verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
+        verify(processExecutionTxService, never()).updateExecution(any(), any());
         verifyNoInteractions(notificationService);
     }
 
@@ -648,7 +693,7 @@ class ProcessExecutionServiceTest {
         CancelProcessResult response = processExecutionService.cancelProcess(executionId);
 
         assertThat(response).isEqualTo(CancelProcessResult.NOT_CANCELLABLE);
-        verify(processExecutionTxService, never()).updateExecutionStatus(any(UUID.class), any(ProcessStatus.class));
+        verify(processExecutionTxService, never()).updateExecution(any(), any());
         verifyNoInteractions(notificationService);
     }
 }

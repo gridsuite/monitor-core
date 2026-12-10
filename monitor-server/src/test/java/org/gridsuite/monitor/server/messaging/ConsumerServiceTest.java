@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processconfig.ShortCircuitConfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.services.processexecution.AutomaticProcessExecutionService;
 import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionService;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,9 +115,9 @@ class ConsumerServiceTest {
         String expectedFailureMessage = exceptionMessage == null || exceptionMessage.isBlank()
             ? "Process execution was dead-lettered. No exception details were provided."
             : "Process execution was dead-lettered. Exception details: " + exceptionMessage;
-        verify(processExecutionService).failExecutionFromDeadLetter(securityAnalysisExecutionId, ProcessType.SECURITY_ANALYSIS, expectedFailureMessage);
-        verify(processExecutionService).failExecutionFromDeadLetter(loadFlowExecutionId, ProcessType.LOADFLOW, expectedFailureMessage);
-        verify(processExecutionService).failExecutionFromDeadLetter(shortCircuitExecutionId, ProcessType.SHORT_CIRCUIT, expectedFailureMessage);
+        verify(processExecutionService).updateExecution(securityAnalysisExecutionId, new ProcessExecutionUpdate.DeadLetterFailure(expectedFailureMessage));
+        verify(processExecutionService).updateExecution(loadFlowExecutionId, new ProcessExecutionUpdate.DeadLetterFailure(expectedFailureMessage));
+        verify(processExecutionService).updateExecution(shortCircuitExecutionId, new ProcessExecutionUpdate.DeadLetterFailure(expectedFailureMessage));
     }
 
     @Test
@@ -143,7 +144,7 @@ class ConsumerServiceTest {
 
         consumer.accept(message);
 
-        verify(processExecutionService).updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, statusUpdate);
+        verify(processExecutionService).updateExecution(executionId, new ProcessExecutionUpdate.Status(statusUpdate));
         verify(processExecutionService, never()).updateStepStatus(any(), any(), any());
     }
 
@@ -162,7 +163,7 @@ class ConsumerServiceTest {
                 .isInstanceOf(UncheckedIOException.class)
                 .hasMessageContaining("Failed to parse payload as ProcessExecutionStatusUpdate");
 
-        verify(processExecutionService, never()).updateExecutionStatus(any(), any(), any());
+        verify(processExecutionService, never()).updateExecution(any(), any());
         verify(processExecutionService, never()).updateStepStatus(any(), any(), any());
     }
 
@@ -181,7 +182,7 @@ class ConsumerServiceTest {
             .isInstanceOf(UncheckedIOException.class)
             .hasMessageContaining("Failed to parse payload as " + new TypeReference<List<ProcessExecutionStep>>() { }.getType().getTypeName());
 
-        verify(processExecutionService, never()).updateExecutionStatus(any(), any(), any());
+        verify(processExecutionService, never()).updateExecution(any(), any());
         verify(processExecutionService, never()).updateStepsStatuses(any(), any(), any());
     }
 
@@ -206,7 +207,7 @@ class ConsumerServiceTest {
         consumer.accept(message);
 
         verify(processExecutionService).updateStepStatus(executionId, ProcessType.LOADFLOW, stepUpdate);
-        verify(processExecutionService, never()).updateExecutionStatus(any(), any(), any());
+        verify(processExecutionService, never()).updateExecution(any(), any());
     }
 
     @Test
@@ -238,6 +239,6 @@ class ConsumerServiceTest {
 
         verify(processExecutionService).updateStepsStatuses(executionId, ProcessType.SECURITY_ANALYSIS, List.of(stepUpdate1, stepUpdate2));
         verify(processExecutionService, never()).updateStepStatus(any(), any(), any());
-        verify(processExecutionService, never()).updateExecutionStatus(any(), any(), any());
+        verify(processExecutionService, never()).updateExecution(any(), any());
     }
 }

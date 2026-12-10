@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.server.DisableCsrfTestConfiguration;
 import org.gridsuite.monitor.server.PropertyServerNameProvider;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -417,27 +418,27 @@ class ProcessExecutionControllerTest {
     @Test
     void updateExecutionRetainedReturnsOK() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(executionId));
+        when(processExecutionService.updateExecution(executionId, new ProcessExecutionUpdate.Retention(true))).thenReturn(Optional.of(executionId));
 
         mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(true)))
             .andExpect(status().isOk());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, true);
+        verify(processExecutionService).updateExecution(executionId, new ProcessExecutionUpdate.Retention(true));
     }
 
     @Test
     void updateExecutionRetainedReturnsNotFound() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+        when(processExecutionService.updateExecution(executionId, new ProcessExecutionUpdate.Retention(false))).thenReturn(Optional.empty());
 
         mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(false)))
             .andExpect(status().isNotFound());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, false);
+        verify(processExecutionService).updateExecution(executionId, new ProcessExecutionUpdate.Retention(false));
     }
 
     @Test

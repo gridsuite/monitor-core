@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.server.dto.processexecution.CsvExportRequest;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
@@ -206,7 +207,7 @@ public class ProcessExecutionController {
     public ResponseEntity<Void> updateExecutionRetained(
             @Parameter(description = "Execution UUID") @PathVariable UUID executionId,
             @RequestBody boolean retained) {
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, retained);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, new ProcessExecutionUpdate.Retention(retained));
         return updatedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 

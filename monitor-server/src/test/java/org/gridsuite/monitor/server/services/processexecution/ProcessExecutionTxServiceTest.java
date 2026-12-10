@@ -18,6 +18,7 @@ import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionStepEntity;
 import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
@@ -129,10 +130,12 @@ class ProcessExecutionTxServiceTest {
                 .scheduledAt(Instant.now())
                 .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+        when(executionRepository.save(execution)).thenReturn(execution);
 
-        boolean applied = processExecutionTxService.updateExecution(executionId, new ProcessExecutionStatusUpdate(ProcessStatus.RUNNING, null, null, null));
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.RUNNING, null, null, null)));
 
-        assertThat(applied).isTrue();
+        assertThat(updated).isPresent();
         verify(executionRepository).findById(executionId);
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.RUNNING);
         assertThat(execution.getExecutionEnvName()).isNull();
@@ -154,13 +157,15 @@ class ProcessExecutionTxServiceTest {
                 .scheduledAt(Instant.now())
                 .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+        when(executionRepository.save(execution)).thenReturn(execution);
         String envName = "production-env";
         Instant startedAt = Instant.now().minusSeconds(60);
         Instant completedAt = Instant.now();
 
-        boolean wasExecutionUpdated = processExecutionTxService.updateExecution(executionId, new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, envName, startedAt, completedAt));
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, envName, startedAt, completedAt)));
 
-        assertThat(wasExecutionUpdated).isTrue();
+        assertThat(updated).isPresent();
         verify(executionRepository).findById(executionId);
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
         assertThat(execution.getExecutionEnvName()).isEqualTo(envName);
@@ -174,19 +179,11 @@ class ProcessExecutionTxServiceTest {
     void updateExecutionStatusShouldHandleExecutionNotFound() {
         when(executionRepository.findById(executionId)).thenReturn(Optional.empty());
 
-        boolean wasExecutionUpdated = processExecutionTxService.updateExecution(executionId, new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, "env", Instant.now(), Instant.now()));
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, "env", Instant.now(), Instant.now())));
 
-        assertThat(wasExecutionUpdated).isFalse();
+        assertThat(updated).isEmpty();
         verify(executionRepository).findById(executionId);
-        verify(executionRepository, never()).save(any());
-    }
-
-    @Test
-    void updateExecutionStatusByStatusShouldHandleExecutionNotFound() {
-        when(executionRepository.findById(executionId)).thenReturn(Optional.empty());
-
-        processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
-
         verify(executionRepository, never()).save(any());
     }
 
@@ -199,13 +196,14 @@ class ProcessExecutionTxServiceTest {
 
         when(executionRepository.findById(executionId))
             .thenReturn(Optional.of(execution));
+        when(executionRepository.save(execution)).thenReturn(execution);
 
-        boolean applied = processExecutionTxService.updateExecution(
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(
             executionId,
-            new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, "other-env", null, null)
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, "other-env", null, null))
         );
 
-        assertThat(applied).isTrue();
+        assertThat(updated).isPresent();
         assertThat(execution.getExecutionEnvName()).isEqualTo("other-env");
         verify(executionRepository).save(execution);
     }
@@ -220,46 +218,14 @@ class ProcessExecutionTxServiceTest {
         when(executionRepository.findById(executionId))
             .thenReturn(Optional.of(execution));
 
-        boolean applied = processExecutionTxService.updateExecution(
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(
             executionId,
-            new ProcessExecutionStatusUpdate(ProcessStatus.RUNNING, "other-env", null, null)
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.RUNNING, "other-env", null, null))
         );
 
-        assertThat(applied).isFalse();
+        assertThat(updated).isEmpty();
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
         assertThat(execution.getExecutionEnvName()).isNull();
-        verify(executionRepository, never()).save(any());
-    }
-
-    @Test
-    void updateExecutionStatusShouldAllowSameStatus() {
-        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
-            .id(executionId)
-            .status(ProcessStatus.COMPLETED)
-            .build();
-
-        when(executionRepository.findById(executionId))
-            .thenReturn(Optional.of(execution));
-
-        processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.COMPLETED);
-
-        assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
-        verify(executionRepository).save(execution);
-    }
-
-    @Test
-    void updateExecutionStatusShouldRejectTransitionFromFinalStatus() {
-        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
-            .id(executionId)
-            .status(ProcessStatus.COMPLETED)
-            .build();
-
-        when(executionRepository.findById(executionId))
-            .thenReturn(Optional.of(execution));
-
-        processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.RUNNING);
-
-        assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
         verify(executionRepository, never()).save(any());
     }
 
@@ -271,52 +237,28 @@ class ProcessExecutionTxServiceTest {
             .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
 
-        boolean applied = processExecutionTxService.updateExecution(executionId,
-            new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, null, null, Instant.now()));
-        assertThat(applied).isFalse();
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, null, null, Instant.now())));
+        assertThat(updated).isEmpty();
         verify(executionRepository, never()).save(any());
     }
 
     @Test
-    void updateExecutionStatusShouldNotRejectSameStatusUpdate() {
-        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
-            .id(executionId)
-            .status(ProcessStatus.CANCELING)
-            .build();
-        when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
-
-        processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
-
-        assertThat(execution.getStatus()).isEqualTo(ProcessStatus.CANCELING);
-        verify(executionRepository).save(execution);
-    }
-
-    @Test
     void updateExecutionStatusShouldAllowRunningToCanceling() {
+        Instant startedAt = Instant.now();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
             .status(ProcessStatus.RUNNING)
+            .startedAt(startedAt)
             .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+        when(executionRepository.save(execution)).thenReturn(execution);
 
-        processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.Status(new ProcessExecutionStatusUpdate(ProcessStatus.CANCELING, null, null, null)));
 
-        assertThat(execution.getStatus()).isEqualTo(ProcessStatus.CANCELING);
-        verify(executionRepository).save(execution);
-    }
-
-    @Test
-    void updateExecutionStatusShouldUpdateStatus() {
-        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
-            .id(executionId)
-            .status(ProcessStatus.SCHEDULED)
-            .build();
-        when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
-
-        processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.RUNNING);
-
-        assertThat(execution.getStatus()).isEqualTo(ProcessStatus.RUNNING);
-        verify(executionRepository).findById(executionId);
+        assertThat(updated).isPresent().get().extracting(ProcessExecution::status).isEqualTo(ProcessStatus.CANCELING);
+        assertThat(execution.getStartedAt()).isEqualTo(startedAt);
         verify(executionRepository).save(execution);
     }
 
@@ -348,9 +290,12 @@ class ProcessExecutionTxServiceTest {
             .steps(new ArrayList<>(List.of(runningStep, scheduledStep, completedStep)))
             .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+        when(executionRepository.save(execution)).thenReturn(execution);
 
-        processExecutionTxService.failExecutionFromDeadLetter(executionId, failureMessage);
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.DeadLetterFailure(failureMessage));
 
+        assertThat(updated).isPresent();
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.FAILED);
         assertThat(execution.getFailureMessage()).isEqualTo(failureMessage);
         assertThat(execution.getStartedAt()).isEqualTo(executionStartedAt);
@@ -379,8 +324,10 @@ class ProcessExecutionTxServiceTest {
             .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
 
-        processExecutionTxService.failExecutionFromDeadLetter(executionId, "Another failure");
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.DeadLetterFailure("Another failure"));
 
+        assertThat(updated).isEmpty();
         assertThat(execution.getStatus()).isEqualTo(status);
         assertThat(execution.getFailureMessage()).isEqualTo("Original failure");
         assertThat(execution.getCompletedAt()).isEqualTo(completedAt);
@@ -391,8 +338,10 @@ class ProcessExecutionTxServiceTest {
     void failExecutionFromDeadLetterShouldHandleExecutionNotFound() {
         when(executionRepository.findById(executionId)).thenReturn(Optional.empty());
 
-        processExecutionTxService.failExecutionFromDeadLetter(executionId, "Connection refused");
+        Optional<ProcessExecution> updated = processExecutionTxService.updateExecution(executionId,
+            new ProcessExecutionUpdate.DeadLetterFailure("Connection refused"));
 
+        assertThat(updated).isEmpty();
         verify(executionRepository).findById(executionId);
         verify(executionRepository, never()).save(any());
     }
@@ -878,8 +827,9 @@ class ProcessExecutionTxServiceTest {
         verify(executionRepository).findById(executionUuid);
     }
 
-    @Test
-    void updateExecutionRetainedShouldUpdateAndReturnExecution() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void updateExecutionShouldUpdateRetentionAndReturnExecution(boolean retained) {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
             .type(ProcessType.SECURITY_ANALYSIS.name())
@@ -888,23 +838,23 @@ class ProcessExecutionTxServiceTest {
             .status(ProcessStatus.COMPLETED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
             .userId(userId)
-            .retained(false)
+            .retained(!retained)
             .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
         when(executionRepository.save(execution)).thenReturn(execution);
 
-        Optional<ProcessExecution> result = processExecutionTxService.updateExecutionRetained(executionId, true);
+        Optional<ProcessExecution> result = processExecutionTxService.updateExecution(executionId, new ProcessExecutionUpdate.Retention(retained));
 
-        assertThat(result).isPresent().get().extracting(ProcessExecution::retained).isEqualTo(true);
-        assertThat(execution.isRetained()).isTrue();
+        assertThat(result).isPresent().get().extracting(ProcessExecution::retained).isEqualTo(retained);
+        assertThat(execution.isRetained()).isEqualTo(retained);
         verify(executionRepository).save(execution);
     }
 
     @Test
-    void updateExecutionRetainedShouldReturnEmptyWhenExecutionNotFound() {
+    void updateExecutionShouldReturnEmptyWhenExecutionNotFound() {
         when(executionRepository.findById(executionId)).thenReturn(Optional.empty());
 
-        Optional<ProcessExecution> result = processExecutionTxService.updateExecutionRetained(executionId, true);
+        Optional<ProcessExecution> result = processExecutionTxService.updateExecution(executionId, new ProcessExecutionUpdate.Retention(true));
 
         assertThat(result).isEmpty();
         verify(executionRepository, never()).save(any());

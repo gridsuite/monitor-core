@@ -14,6 +14,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionStepEntity;
 import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
@@ -98,49 +99,22 @@ public class ProcessExecutionTxService {
         return Optional.empty();
     }
 
-    /**
-     * @return true if the update was applied, false if it was rejected (forbidden transition) or the execution was not found
-     */
-    @Transactional
-    public boolean updateExecution(UUID executionId, ProcessExecutionStatusUpdate payload) {
-        return processExecutionRepository.findById(executionId).map(execution -> {
-            if (!isStatusUpdateAllowed(execution, payload.getStatus())) {
-                LOGGER.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), payload.getStatus());
-                return false;
-            }
-            execution.setStatus(payload.getStatus());
-            if (payload.getExecutionEnvName() != null) {
-                execution.setExecutionEnvName(payload.getExecutionEnvName());
-            }
-            if (payload.getStartedAt() != null) {
-                execution.setStartedAt(payload.getStartedAt());
-            }
-            if (payload.getCompletedAt() != null) {
-                execution.setCompletedAt(payload.getCompletedAt());
-            }
-            processExecutionRepository.save(execution);
-            return true;
-        }).orElseGet(() -> {
-            LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
+    private boolean applyExecutionStatusUpdate(ProcessExecutionEntity execution, ProcessExecutionStatusUpdate payload) {
+        if (!isStatusUpdateAllowed(execution, payload.getStatus())) {
+            LOGGER.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), payload.getStatus());
             return false;
-        });
-    }
-
-    /**
-     * @return true if the update was applied, false if it was rejected (forbidden transition) or the execution was not found
-     */
-    @Transactional
-    public void updateExecutionStatus(UUID executionId, ProcessStatus status) {
-        processExecutionRepository.findById(executionId).ifPresentOrElse(execution -> {
-            if (!isStatusUpdateAllowed(execution, status)) {
-                LOGGER.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), status);
-                return;
-            }
-            execution.setStatus(status);
-            processExecutionRepository.save(execution);
-        }, () -> {
-            LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
-        });
+        }
+        execution.setStatus(payload.getStatus());
+        if (payload.getExecutionEnvName() != null) {
+            execution.setExecutionEnvName(payload.getExecutionEnvName());
+        }
+        if (payload.getStartedAt() != null) {
+            execution.setStartedAt(payload.getStartedAt());
+        }
+        if (payload.getCompletedAt() != null) {
+            execution.setCompletedAt(payload.getCompletedAt());
+        }
+        return true;
     }
 
     private boolean isStatusUpdateAllowed(ProcessExecutionEntity execution, ProcessStatus requested) {
@@ -148,20 +122,14 @@ public class ProcessExecutionTxService {
         return current == null || current.canTransitionTo(requested);
     }
 
-    @Transactional
-    public void failExecutionFromDeadLetter(UUID executionId, String failureMessage) {
-        processExecutionRepository.findById(executionId).ifPresentOrElse(execution -> markExecutionFailed(execution, failureMessage),
-            () -> LOGGER.warn("Execution {} not found in DB, ignoring dead-letter message", executionId));
-    }
-
-    private void markExecutionFailed(ProcessExecutionEntity execution, String failureMessage) {
+    private boolean markExecutionFailed(ProcessExecutionEntity execution, String failureMessage) {
         if (execution.getStatus() == ProcessStatus.COMPLETED
                 || execution.getStatus() == ProcessStatus.CANCELED
                 || execution.getStatus() == ProcessStatus.FAILED) {
             // A dead-letter message must not overwrite an execution in terminal state
             // This can happen if an execution throws an exception that is then forwarded to the dead-letter queue,
             // but the execution was already marked as FAILED or CANCELED by the worker
-            return;
+            return false;
         }
 
         Instant failedAt = Instant.now();
@@ -178,7 +146,7 @@ public class ProcessExecutionTxService {
                 step.setCompletedAt(failedAt);
             }
         });
-        processExecutionRepository.save(execution);
+        return true;
     }
 
     @Transactional
@@ -231,11 +199,19 @@ public class ProcessExecutionTxService {
     }
 
     @Transactional
-    public Optional<ProcessExecution> updateExecutionRetained(UUID executionId, boolean retained) {
-        return processExecutionRepository.findById(executionId).map(execution -> {
-            execution.setRetained(retained);
-            return processExecutionMapper.toDto(processExecutionRepository.save(execution));
-        });
+    public Optional<ProcessExecution> updateExecution(UUID executionId, ProcessExecutionUpdate update) {
+        Optional<ProcessExecutionEntity> execution = processExecutionRepository.findById(executionId);
+        if (execution.isEmpty()) {
+            LOGGER.warn("Execution {} not found in DB, ignoring execution update", executionId);
+        }
+        return execution.filter(entity -> switch (update) {
+            case ProcessExecutionUpdate.Status status -> applyExecutionStatusUpdate(entity, status.payload());
+            case ProcessExecutionUpdate.Retention retention -> {
+                entity.setRetained(retention.retained());
+                yield true;
+            }
+            case ProcessExecutionUpdate.DeadLetterFailure failure -> markExecutionFailed(entity, failure.failureMessage());
+        }).map(processExecutionRepository::save).map(processExecutionMapper::toDto);
     }
 
     public Optional<Boolean> getExecutionRetained(UUID executionId) {

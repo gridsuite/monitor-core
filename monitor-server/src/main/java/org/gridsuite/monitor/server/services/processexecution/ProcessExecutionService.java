@@ -16,6 +16,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.ProcessExecutionUpdate;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
@@ -96,24 +97,6 @@ public class ProcessExecutionService {
         return Optional.of(executionId);
     }
 
-    public void updateExecutionStatus(UUID executionId, ProcessType processType, ProcessExecutionStatusUpdate payload) {
-        boolean wasExecutionUpdated = processExecutionTxService.updateExecution(executionId, payload);
-        if (!wasExecutionUpdated) {
-            return;
-        }
-        if (payload.getStatus() == ProcessStatus.CANCELED) {
-            processExecutionTxService.getProcessDeletionInfos(executionId).ifPresent(this::cleanExecution);
-            processExecutionTxService.deleteExecutionSteps(executionId);
-            processExecutionTxService.clearResourceReferences(executionId);
-        }
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
-    }
-
-    public void failExecutionFromDeadLetter(UUID executionId, ProcessType processType, String failureMessage) {
-        processExecutionTxService.failExecutionFromDeadLetter(executionId, failureMessage);
-        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
-    }
-
     public void updateStepStatus(UUID executionId, ProcessType processType, ProcessExecutionStep processExecutionStep) {
         processExecutionTxService.updateStepStatus(executionId, processExecutionStep);
         notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
@@ -188,13 +171,21 @@ public class ProcessExecutionService {
         return processExecution.map(execution -> execution.withUserIdentity(userIdentityService.getFullName(execution.userId())));
     }
 
-    public Optional<UUID> updateExecutionRetained(UUID executionId, boolean retained) {
-        return processExecutionTxService.updateExecutionRetained(executionId, retained)
+    public Optional<UUID> updateExecution(UUID executionId, ProcessExecutionUpdate update) {
+        return processExecutionTxService.updateExecution(executionId, update)
             .map(execution -> {
-                notificationService.sendProcessUpdatedMessage(
-                    PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));
+                if (update.marksCanceled()) {
+                    processExecutionTxService.getProcessDeletionInfos(execution.id()).ifPresent(this::cleanExecution);
+                    processExecutionTxService.deleteExecutionSteps(execution.id());
+                    processExecutionTxService.clearResourceReferences(execution.id());
+                }
+                notifyExecutionUpdated(execution);
                 return execution.id();
             });
+    }
+
+    private void notifyExecutionUpdated(ProcessExecution execution) {
+        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));
     }
 
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {
@@ -230,16 +221,26 @@ public class ProcessExecutionService {
         ProcessStatus currentStatus = execution.status();
         return switch (currentStatus) {
             case SCHEDULED -> {
-                ProcessType processType = ProcessType.valueOf(execution.type());
-                updateExecutionStatus(executionId, processType,
-                    new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, Instant.now()));
+                updateExecution(executionId, new ProcessExecutionUpdate.Status(
+                    new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, Instant.now())));
                 notificationService.sendProcessCancelMessage(executionId);
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case RUNNING -> {
-                processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
+                ProcessExecutionUpdate update = new ProcessExecutionUpdate.Status(
+                    new ProcessExecutionStatusUpdate(ProcessStatus.CANCELING, null, null, null));
+                Optional<ProcessExecution> updatedExecution = processExecutionTxService.updateExecution(executionId, update);
+                if (updatedExecution.isEmpty()) {
+                    yield getExecutionStatus(executionId)
+                        .map(status -> switch (status) {
+                            case CANCELED -> CancelProcessResult.ALREADY_CANCELED;
+                            case CANCELING -> CancelProcessResult.ALREADY_CANCELING;
+                            default -> CancelProcessResult.NOT_CANCELLABLE;
+                        })
+                        .orElse(CancelProcessResult.NOT_FOUND);
+                }
                 notificationService.sendProcessCancelMessage(executionId);
-                notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.valueOf(execution.type()));
+                notifyExecutionUpdated(updatedExecution.get());
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case CANCELED -> {

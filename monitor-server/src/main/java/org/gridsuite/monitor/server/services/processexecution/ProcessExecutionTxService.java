@@ -222,6 +222,12 @@ public class ProcessExecutionTxService {
             .toList();
     }
 
+    public List<ProcessExecution> getAutomaticProcessExecutions() {
+        return processExecutionRepository.findLastThreeCompletedAndLastRecentlyFailedAutomatic().stream()
+                .map(processExecutionMapper::toDto)
+                .toList();
+    }
+
     public Optional<ProcessExecution> getExecution(UUID executionId) {
         return processExecutionRepository.findById(executionId)
             .map(processExecutionMapper::toDto);

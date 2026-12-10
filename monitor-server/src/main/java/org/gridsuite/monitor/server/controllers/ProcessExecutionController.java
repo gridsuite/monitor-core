@@ -182,6 +182,14 @@ public class ProcessExecutionController {
         return ResponseEntity.ok(processExecutionService.getProcessExecutions());
     }
 
+    @GetMapping("/automatic-executions")
+    @Operation(summary = "Get automatic process executions")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The process executions automatically launched")})
+    @PreAuthorize("true")
+    public ResponseEntity<List<ProcessExecution>> getAutomaticProcessExecutions() {
+        return ResponseEntity.ok(processExecutionService.getAutomaticProcessExecutions());
+    }
+
     @GetMapping("/executions/{executionId}")
     @Operation(summary = "Get an execution")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The process execution"),

@@ -456,6 +456,26 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
+    void getAutomaticProcessExecutionsShouldDelegateToTxService() {
+        ProcessExecution execution = ProcessExecution.builder()
+                .id(UUID.randomUUID())
+                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .caseUuid(caseUuid)
+                .processConfigId(UUID.randomUUID())
+                .status(ProcessStatus.COMPLETED)
+                .triggerType(ProcessExecutionTriggerType.AUTO)
+                .scheduledAt(Instant.now())
+                .userId("Automatic")
+                .build();
+        when(processExecutionTxService.getAutomaticProcessExecutions()).thenReturn(List.of(execution));
+
+        List<ProcessExecution> result = processExecutionService.getAutomaticProcessExecutions();
+
+        assertThat(result).containsExactly(execution);
+        verify(processExecutionTxService).getAutomaticProcessExecutions();
+    }
+
+    @Test
     void getExecutionReturnsExecution() {
         ProcessExecution processExecution = mock(ProcessExecution.class);
         ProcessExecution processExecutionWithUserIdentity = mock(ProcessExecution.class);

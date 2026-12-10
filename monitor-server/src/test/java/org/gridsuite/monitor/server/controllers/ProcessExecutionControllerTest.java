@@ -311,6 +311,31 @@ class ProcessExecutionControllerTest {
     }
 
     @Test
+    void getAutomaticProcessExecutions() throws Exception {
+        ProcessExecution processExecution1 = new ProcessExecution(
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.COMPLETED,
+            ProcessExecutionTriggerType.AUTO, "env1", Instant.now().minusSeconds(80), Instant.now().minusSeconds(60),
+            Instant.now().minusSeconds(30), UUID.randomUUID(), "Automatic", "Automatic", false
+        );
+        ProcessExecution processExecution2 = new ProcessExecution(
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.FAILED,
+            ProcessExecutionTriggerType.AUTO, "env2", Instant.now().minusSeconds(70), Instant.now().minusSeconds(50), null,
+            UUID.randomUUID(), "Automatic", "Automatic", false
+        );
+        List<ProcessExecution> processExecutionList = List.of(processExecution1, processExecution2);
+
+        when(processExecutionService.getAutomaticProcessExecutions()).thenReturn(processExecutionList);
+
+        mockMvc.perform(get("/v1/automatic-executions").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(content().json(objectMapper.writeValueAsString(processExecutionList)));
+
+        verify(processExecutionService).getAutomaticProcessExecutions();
+    }
+
+    @Test
     void getExecutionShouldReturn() throws Exception {
         UUID executionId = UUID.randomUUID();
         ProcessExecution processExecution = mock(ProcessExecution.class);

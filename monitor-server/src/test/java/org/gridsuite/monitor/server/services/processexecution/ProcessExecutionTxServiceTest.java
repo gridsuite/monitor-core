@@ -829,6 +829,31 @@ class ProcessExecutionTxServiceTest {
     }
 
     @Test
+    void getAutomaticProcessExecutions() {
+        Instant scheduledAt = Instant.now().minusSeconds(60);
+        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+            .id(executionId)
+            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .caseUuid(caseUuid)
+            .processConfigId(UUID.randomUUID())
+            .status(ProcessStatus.COMPLETED)
+            .triggerType(ProcessExecutionTriggerType.AUTO)
+            .scheduledAt(scheduledAt)
+            .userId("Automatic")
+            .build();
+
+        when(executionRepository.findLastThreeCompletedAndLastRecentlyFailedAutomatic()).thenReturn(List.of(execution));
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).id()).isEqualTo(executionId);
+        assertThat(result.get(0).status()).isEqualTo(ProcessStatus.COMPLETED);
+        assertThat(result.get(0).triggerType()).isEqualTo(ProcessExecutionTriggerType.AUTO);
+        verify(executionRepository).findLastThreeCompletedAndLastRecentlyFailedAutomatic();
+    }
+
+    @Test
     void getExecutionReturnsExecution() {
         UUID executionUuid = UUID.randomUUID();
         UUID configUuid = UUID.randomUUID();

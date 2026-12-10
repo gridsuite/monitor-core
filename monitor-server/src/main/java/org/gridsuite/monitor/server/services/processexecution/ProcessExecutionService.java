@@ -175,6 +175,10 @@ public class ProcessExecutionService {
         return processExecutions.stream().map(execution -> execution.withUserIdentity(fullNames.get(execution.userId()))).toList();
     }
 
+    public List<ProcessExecution> getAutomaticProcessExecutions() {
+        return processExecutionTxService.getAutomaticProcessExecutions();
+    }
+
     public Optional<ProcessStatus> getExecutionStatus(UUID executionId) {
         return processExecutionTxService.getExecution(executionId).map(ProcessExecution::status);
     }

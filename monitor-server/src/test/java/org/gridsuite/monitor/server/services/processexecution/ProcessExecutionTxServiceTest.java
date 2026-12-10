@@ -817,11 +817,11 @@ class ProcessExecutionTxServiceTest {
 
         ProcessExecution processExecution1 = new ProcessExecution(
             execution1Uuid, ProcessType.SECURITY_ANALYSIS.name(), case1Uuid, config1Uuid, ProcessStatus.COMPLETED,
-            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt1, startedAt1, completedAt1, report1Uuid, "user1", null
+            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt1, startedAt1, completedAt1, report1Uuid, "user1", null, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
             execution2Uuid, ProcessType.LOADFLOW.name(), case2Uuid, config2Uuid, ProcessStatus.RUNNING,
-            ProcessExecutionTriggerType.MANUAL, "env2", scheduledAt2, startedAt2, null, report2Uuid, "user2", null
+            ProcessExecutionTriggerType.MANUAL, "env2", scheduledAt2, startedAt2, null, report2Uuid, "user2", null, false
         );
 
         assertThat(result).hasSize(2).containsExactly(processExecution2, processExecution1);
@@ -852,7 +852,7 @@ class ProcessExecutionTxServiceTest {
             .build();
         ProcessExecution processExecution = new ProcessExecution(
             executionUuid, ProcessType.SECURITY_ANALYSIS.name(), caseUuid, configUuid, ProcessStatus.COMPLETED,
-            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt, startedAt, completedAt, reportUuid, "user1", null
+            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt, startedAt, completedAt, reportUuid, "user1", null, false
         );
 
         when(executionRepository.findById(executionUuid)).thenReturn(Optional.of(processExecutionEntity));

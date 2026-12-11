@@ -192,7 +192,7 @@ public class ProcessExecutionController {
         return execution.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @PutMapping(value = "/executions/{executionId}/retained", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(value = "/executions/{executionId}/retained")
     @Operation(summary = "Update whether an execution is retained")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Execution retention was updated"),

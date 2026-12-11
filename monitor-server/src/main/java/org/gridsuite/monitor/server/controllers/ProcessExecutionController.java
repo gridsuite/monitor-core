@@ -200,8 +200,8 @@ public class ProcessExecutionController {
     @PreAuthorize("true")
     public ResponseEntity<Void> updateExecutionRetained(
             @Parameter(description = "Execution UUID") @PathVariable UUID executionId,
-            @RequestBody boolean retained) {
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, retained);
+            @RequestBody String retained) {
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, Boolean.parseBoolean(retained));
         return updatedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 

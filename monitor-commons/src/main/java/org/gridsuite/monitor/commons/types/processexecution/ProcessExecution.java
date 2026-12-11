@@ -40,6 +40,7 @@ public record ProcessExecution(
     @NotNull
     String userId,
     String userIdentity,
+    boolean isDebug,
     boolean retained
 ) {
     public ProcessExecution withUserIdentity(String userIdentity) {
@@ -57,6 +58,7 @@ public record ProcessExecution(
                 reportId,
                 userId,
                 userIdentity,
+                isDebug,
                 retained
         );
     }

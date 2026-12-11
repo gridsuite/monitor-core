@@ -11,26 +11,20 @@ import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdat
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.processconfig.ModificationInfo;
 import org.gridsuite.monitor.commons.types.processconfig.SecurityAnalysisConfig;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
-import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
+import org.gridsuite.monitor.commons.types.processexecution.*;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
-import org.gridsuite.monitor.server.clients.UserIdentityRestClient;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
-import org.gridsuite.monitor.server.dto.useridentity.UserIdentities;
-import org.gridsuite.monitor.server.dto.useridentity.UserIdentity;
 import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
+import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +39,8 @@ import java.time.Instant;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_STEPS_UPDATED;
+import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_UPDATED;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -68,7 +64,7 @@ class ProcessExecutionServiceTest {
     private S3RestClient s3RestClient;
 
     @Mock
-    private UserIdentityRestClient userIdentityRestClient;
+    private UserIdentityService userIdentityService;
 
     @Mock
     private ProcessExecutionTxService processExecutionTxService;
@@ -114,7 +110,7 @@ class ProcessExecutionServiceTest {
             any(UUID.class),
             eq(debugFileLocation)
         );
-        verify(notificationService).sendProcessUpdatedMessage(any(UUID.class), any(ProcessType.class));
+        verify(notificationService).sendProcessUpdatedMessage(any(UpdateProcessType.class), any(UUID.class), any(ProcessType.class));
     }
 
     @Test
@@ -124,7 +120,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.failExecutionFromDeadLetter(executionId, ProcessType.SHORT_CIRCUIT, failureMessage);
 
         verify(processExecutionTxService).failExecutionFromDeadLetter(executionId, failureMessage);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SHORT_CIRCUIT);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SHORT_CIRCUIT);
     }
 
     @Test
@@ -138,7 +134,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
 
         verify(processExecutionTxService).updateExecution(executionId, update);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -152,7 +148,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
 
         verify(processExecutionTxService).updateExecution(executionId, update);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
         verify(processExecutionTxService).deleteExecutionSteps(executionId);
         verify(processExecutionTxService).clearResourceReferences(executionId);
     }
@@ -168,7 +164,7 @@ class ProcessExecutionServiceTest {
         verify(processExecutionTxService, never()).getProcessDeletionInfos(any(UUID.class));
         verify(processExecutionTxService, never()).deleteExecutionSteps(any(UUID.class));
         verify(processExecutionTxService, never()).clearResourceReferences(any(UUID.class));
-        verify(notificationService, never()).sendProcessUpdatedMessage(any(UUID.class), any(ProcessType.class));
+        verify(notificationService, never()).sendProcessUpdatedMessage(any(UpdateProcessType.class), any(UUID.class), any(ProcessType.class));
     }
 
     @Test
@@ -204,7 +200,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateStepStatus(executionId, ProcessType.SECURITY_ANALYSIS, step);
 
         verify(processExecutionTxService).updateStepStatus(executionId, step);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -227,7 +223,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateStepsStatuses(executionId, ProcessType.SECURITY_ANALYSIS, steps);
 
         verify(processExecutionTxService).updateStepsStatuses(executionId, steps);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -448,11 +444,8 @@ class ProcessExecutionServiceTest {
 
         List<ProcessExecution> executions = List.of(processExecution1, processExecution2);
 
-        Map<String, UserIdentity> userIdentities = new HashMap<>();
-        userIdentities.put(userId, new UserIdentity("titi", "tutu"));
-
-        when(userIdentityRestClient.getUserIdentities(List.of(processExecution1.userId())))
-            .thenReturn(new UserIdentities(userIdentities));
+        when(userIdentityService.getFullNames(Set.of(userId)))
+            .thenReturn(Map.of(userId, "titi tutu"));
 
         when(processExecutionTxService.getProcessExecutions()).thenReturn(executions);
 
@@ -466,20 +459,16 @@ class ProcessExecutionServiceTest {
     void getExecutionReturnsExecution() {
         ProcessExecution processExecution = mock(ProcessExecution.class);
         ProcessExecution processExecutionWithUserIdentity = mock(ProcessExecution.class);
-        Map<String, UserIdentity> userIdentities = new HashMap<>();
-        userIdentities.put(userId, new UserIdentity("titi", "tutu"));
-
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(processExecution));
         when(processExecution.userId()).thenReturn(userId);
-        when(userIdentityRestClient.getUserIdentities(List.of(processExecution.userId())))
-            .thenReturn(new UserIdentities(userIdentities));
+        when(userIdentityService.getFullName(userId)).thenReturn("titi tutu");
         when(processExecution.withUserIdentity("titi tutu")).thenReturn(processExecutionWithUserIdentity);
 
         Optional<ProcessExecution> result = processExecutionService.getExecution(executionId);
 
         assertThat(result).contains(processExecutionWithUserIdentity);
         verify(processExecutionTxService).getExecution(executionId);
-        verify(userIdentityRestClient).getUserIdentities(List.of(processExecution.userId()));
+        verify(userIdentityService).getFullName(userId);
     }
 
     @Test
@@ -560,7 +549,7 @@ class ProcessExecutionServiceTest {
             update.getStatus() == ProcessStatus.CANCELED && update.getCompletedAt() != null));
         verify(processExecutionTxService).deleteExecutionSteps(executionId);
         verify(processExecutionTxService).clearResourceReferences(executionId);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
         verify(notificationService).sendProcessCancelMessage(executionId);
     }
 
@@ -572,7 +561,7 @@ class ProcessExecutionServiceTest {
 
         assertThat(response).isEqualTo(CancelProcessResult.CANCEL_REQUESTED);
         verify(processExecutionTxService).updateExecutionStatus(executionId, ProcessStatus.CANCELING);
-        verify(notificationService).sendProcessUpdatedMessage(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
         verify(notificationService).sendProcessCancelMessage(executionId);
     }
 

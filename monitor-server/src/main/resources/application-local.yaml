@@ -10,6 +10,9 @@ spring:
         endpoint: http://localhost:19000
 
 powsybl-ws:
+  autoconfigure:
+    authorization-system:
+      directory-server-base-uri: http://localhost:5026
   database:
     host: localhost
 
@@ -25,3 +28,5 @@ gridsuite:
       base-uri: http://localhost:5031
     user-identity-server:
       base-uri: http://localhost:5034
+    directory-server:
+      base-uri: http://localhost:5026

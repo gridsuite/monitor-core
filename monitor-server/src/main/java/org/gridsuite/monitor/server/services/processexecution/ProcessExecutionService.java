@@ -16,26 +16,27 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
-import org.gridsuite.monitor.server.clients.UserIdentityRestClient;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
-import org.gridsuite.monitor.server.dto.useridentity.UserIdentities;
-import org.gridsuite.monitor.server.dto.useridentity.UserIdentity;
 import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
+import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_STEPS_UPDATED;
+import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_UPDATED;
 
 /**
  * @author Antoine Bouhours <antoine.bouhours at rte-france.com>
@@ -48,20 +49,20 @@ public class ProcessExecutionService {
     private final ReportRestClient reportRestClient;
     private final ResultService resultService;
     private final S3RestClient s3RestClient;
-    private final UserIdentityRestClient userIdentityRestClient;
+    private final UserIdentityService userIdentityService;
 
     public ProcessExecutionService(ProcessExecutionTxService processExecutionTxService,
                                    NotificationService notificationService,
                                    ReportRestClient reportRestClient,
                                    ResultService resultService,
                                    S3RestClient s3RestClient,
-                                   UserIdentityRestClient userIdentityRestClient) {
+                                   UserIdentityService userIdentityService) {
         this.processExecutionTxService = processExecutionTxService;
         this.notificationService = notificationService;
         this.reportRestClient = reportRestClient;
         this.resultService = resultService;
         this.s3RestClient = s3RestClient;
-        this.userIdentityRestClient = userIdentityRestClient;
+        this.userIdentityService = userIdentityService;
     }
 
     public Optional<UUID> executeProcess(
@@ -90,7 +91,7 @@ public class ProcessExecutionService {
             result.get().debugLocationFile()
         );
 
-        notificationService.sendProcessUpdatedMessage(executionId, result.get().processConfig().processType());
+        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, result.get().processConfig().processType());
 
         return Optional.of(executionId);
     }
@@ -105,22 +106,22 @@ public class ProcessExecutionService {
             processExecutionTxService.deleteExecutionSteps(executionId);
             processExecutionTxService.clearResourceReferences(executionId);
         }
-        notificationService.sendProcessUpdatedMessage(executionId, processType);
+        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
     }
 
     public void failExecutionFromDeadLetter(UUID executionId, ProcessType processType, String failureMessage) {
         processExecutionTxService.failExecutionFromDeadLetter(executionId, failureMessage);
-        notificationService.sendProcessUpdatedMessage(executionId, processType);
+        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
     }
 
     public void updateStepStatus(UUID executionId, ProcessType processType, ProcessExecutionStep processExecutionStep) {
         processExecutionTxService.updateStepStatus(executionId, processExecutionStep);
-        notificationService.sendProcessUpdatedMessage(executionId, processType);
+        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
     }
 
     public void updateStepsStatuses(UUID executionId, ProcessType processType, List<ProcessExecutionStep> processExecutionSteps) {
         processExecutionTxService.updateStepsStatuses(executionId, processExecutionSteps);
-        notificationService.sendProcessUpdatedMessage(executionId, processType);
+        notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_STEPS_UPDATED, executionId, processType);
     }
 
     public ReportPage getLogs(UUID reportId, String messageFilter, Set<String> severityLevelsFilter, int page, int size) {
@@ -167,16 +168,11 @@ public class ProcessExecutionService {
             });
     }
 
-    private String getFullName(UserIdentities userIdentities, String userId) {
-        UserIdentity identity = userIdentities != null && userIdentities.data() != null ? userIdentities.data().get(userId) : null;
-        return identity == null ? userId : identity.firstName() + " " + identity.lastName();
-    }
-
     public List<ProcessExecution> getProcessExecutions() {
         List<ProcessExecution> processExecutions = processExecutionTxService.getProcessExecutions();
         Set<String> userIds = processExecutions.stream().map(ProcessExecution::userId).collect(Collectors.toSet());
-        UserIdentities userIdentities = userIdentityRestClient.getUserIdentities(new ArrayList<>(userIds));
-        return processExecutions.stream().map(execution -> execution.withUserIdentity(getFullName(userIdentities, execution.userId()))).toList();
+        Map<String, String> fullNames = userIdentityService.getFullNames(userIds);
+        return processExecutions.stream().map(execution -> execution.withUserIdentity(fullNames.get(execution.userId()))).toList();
     }
 
     public Optional<ProcessStatus> getExecutionStatus(UUID executionId) {
@@ -185,10 +181,7 @@ public class ProcessExecutionService {
 
     public Optional<ProcessExecution> getExecution(UUID executionId) {
         Optional<ProcessExecution> processExecution = processExecutionTxService.getExecution(executionId);
-        return processExecution.map(execution -> {
-            UserIdentities userIdentities = userIdentityRestClient.getUserIdentities(List.of(execution.userId()));
-            return execution.withUserIdentity(getFullName(userIdentities, execution.userId()));
-        });
+        return processExecution.map(execution -> execution.withUserIdentity(userIdentityService.getFullName(execution.userId())));
     }
 
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {
@@ -233,7 +226,7 @@ public class ProcessExecutionService {
             case RUNNING -> {
                 processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
                 notificationService.sendProcessCancelMessage(executionId);
-                notificationService.sendProcessUpdatedMessage(executionId, ProcessType.valueOf(execution.type()));
+                notificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.valueOf(execution.type()));
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case CANCELED -> {

@@ -16,7 +16,9 @@ import org.gridsuite.modification.dto.ModificationInfos;
 import org.gridsuite.modification.dto.OperationType;
 import org.gridsuite.modification.modifications.AbstractModification;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.restclient.test.autoconfigure.RestClientTest;
 
@@ -36,6 +38,7 @@ import static org.mockito.Mockito.verify;
  * @author Franck Lecuyer <franck.lecuyer at rte-france.com>
  */
 @RestClientTest(NetworkModificationService.class)
+@ExtendWith(MockitoExtension.class)
 class NetworkModificationServiceTest {
     @Autowired
     private NetworkModificationService networkModificationService;

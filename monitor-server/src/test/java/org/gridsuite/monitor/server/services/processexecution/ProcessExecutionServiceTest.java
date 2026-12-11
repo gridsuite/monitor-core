@@ -138,6 +138,32 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
+    void updateExecutionRetainedShouldDelegateAndNotify() {
+        ProcessExecution execution = ProcessExecution.builder()
+            .id(executionId)
+            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .build();
+        when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
+
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, true);
+
+        assertThat(updatedExecutionId).contains(executionId);
+        verify(processExecutionTxService).updateExecutionRetained(executionId, true);
+        verify(notificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void updateExecutionRetainedShouldNotNotifyWhenExecutionNotFound() {
+        when(processExecutionTxService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, false);
+
+        assertThat(updatedExecutionId).isEmpty();
+        verify(processExecutionTxService).updateExecutionRetained(executionId, false);
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
     void updateExecutionStatusOfCanceled() {
         Instant startedAt = Instant.now().minusSeconds(60);
         Instant completedAt = Instant.now();

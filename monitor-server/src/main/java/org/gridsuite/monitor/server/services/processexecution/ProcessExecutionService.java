@@ -184,6 +184,15 @@ public class ProcessExecutionService {
         return processExecution.map(execution -> execution.withUserIdentity(userIdentityService.getFullName(execution.userId())));
     }
 
+    public Optional<UUID> updateExecutionRetained(UUID executionId, boolean retained) {
+        return processExecutionTxService.updateExecutionRetained(executionId, retained)
+            .map(execution -> {
+                notificationService.sendProcessUpdatedMessage(
+                    PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));
+                return execution.id();
+            });
+    }
+
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {
         return processExecutionTxService.getStepsInfos(executionId);
     }

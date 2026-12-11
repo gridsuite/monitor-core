@@ -40,7 +40,8 @@ public record ProcessExecution(
     @NotNull
     String userId,
     String userIdentity,
-    boolean isDebug
+    boolean isDebug,
+    boolean retained
 ) {
     public ProcessExecution withUserIdentity(String userIdentity) {
         return new ProcessExecution(
@@ -57,7 +58,8 @@ public record ProcessExecution(
                 reportId,
                 userId,
                 userIdentity,
-                isDebug
+                isDebug,
+                retained
         );
     }
 }

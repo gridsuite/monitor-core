@@ -24,6 +24,7 @@ import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.services.processconfig.ProcessConfigService;
 import org.gridsuite.monitor.server.services.processexecution.CancelProcessResult;
 import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionService;
@@ -47,6 +48,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.EXECUTION_RETAINED;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -283,17 +285,17 @@ class ProcessExecutionControllerTest {
         ProcessExecution processExecution1 = new ProcessExecution(
             UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.MANUAL, "env1", Instant.now().minusSeconds(80), Instant.now().minusSeconds(60),
-            Instant.now().minusSeconds(30), UUID.randomUUID(), "user1", "user1", false
+            Instant.now().minusSeconds(30), UUID.randomUUID(), "user1", "user1", false, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
             UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.FAILED,
             ProcessExecutionTriggerType.MANUAL, "env2", Instant.now().minusSeconds(70), Instant.now().minusSeconds(50), null,
-            UUID.randomUUID(), "user2", "user2", false
+            UUID.randomUUID(), "user2", "user2", false, false
         );
         ProcessExecution processExecution3 = new ProcessExecution(
             UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.RUNNING,
             ProcessExecutionTriggerType.MANUAL, "env3", Instant.now().minusSeconds(50), Instant.now().minusSeconds(40), null,
-            UUID.randomUUID(), "user3", "user3", false
+            UUID.randomUUID(), "user3", "user3", false, false
         );
 
         List<ProcessExecution> processExecutionList = List.of(processExecution1, processExecution2, processExecution3);
@@ -372,8 +374,7 @@ class ProcessExecutionControllerTest {
     void deleteExecutionReturnsOK(String statusStr) throws Exception {
         UUID executionId = UUID.randomUUID();
         ProcessStatus status = ProcessStatus.valueOf(statusStr);
-        when(processExecutionService.getExecutionStatus(executionId))
-                .thenReturn(Optional.of(status));
+        when(processExecutionService.getExecutionStatus(executionId)).thenReturn(Optional.of(status));
         when(processExecutionService.deleteExecution(executionId))
             .thenReturn(Optional.of(executionId));
 
@@ -389,8 +390,7 @@ class ProcessExecutionControllerTest {
     void deleteExecutionReturnsConflictWhenNotTerminal(String statusStr) throws Exception {
         UUID executionId = UUID.randomUUID();
         ProcessStatus status = ProcessStatus.valueOf(statusStr);
-        when(processExecutionService.getExecutionStatus(executionId))
-                .thenReturn(Optional.of(status));
+        when(processExecutionService.getExecutionStatus(executionId)).thenReturn(Optional.of(status));
 
         mockMvc.perform(delete("/v1/executions/{executionId}", executionId))
                 .andExpect(status().isConflict());
@@ -402,14 +402,55 @@ class ProcessExecutionControllerTest {
     @Test
     void deleteExecutionReturnsNotFound() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.getExecutionStatus(executionId))
-                .thenReturn(Optional.empty());
+        when(processExecutionService.getExecutionStatus(executionId)).thenReturn(Optional.empty());
 
         mockMvc.perform(delete("/v1/executions/{executionId}", executionId))
             .andExpect(status().isNotFound());
 
         verify(processExecutionService).getExecutionStatus(executionId);
         verify(processExecutionService, never()).deleteExecution(executionId);
+    }
+
+    @Test
+    void updateExecutionRetainedReturnsOK() throws Exception {
+        UUID executionId = UUID.randomUUID();
+        when(processExecutionService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(executionId));
+
+        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(true)))
+            .andExpect(status().isOk());
+
+        verify(processExecutionService).updateExecutionRetained(executionId, true);
+    }
+
+    @Test
+    void updateExecutionRetainedReturnsNotFound() throws Exception {
+        UUID executionId = UUID.randomUUID();
+        when(processExecutionService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+
+        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(false)))
+            .andExpect(status().isNotFound());
+
+        verify(processExecutionService).updateExecutionRetained(executionId, false);
+    }
+
+    @Test
+    void deleteRetainedExecutionReturnsBusinessError() throws Exception {
+        UUID executionId = UUID.randomUUID();
+        String errorMessage = "This execution is protected from deletion.";
+        when(processExecutionService.getExecutionStatus(executionId)).thenReturn(Optional.of(ProcessStatus.COMPLETED));
+        when(processExecutionService.deleteExecution(executionId))
+                .thenThrow(new MonitorServerException(EXECUTION_RETAINED, errorMessage));
+        mockMvc.perform(delete("/v1/executions/{executionId}", executionId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.businessErrorCode").value(EXECUTION_RETAINED.value()))
+                .andExpect(jsonPath("$.detail").value(errorMessage));
+
+        verify(processExecutionService).getExecutionStatus(executionId);
+        verify(processExecutionService).deleteExecution(executionId);
     }
 
     @Test

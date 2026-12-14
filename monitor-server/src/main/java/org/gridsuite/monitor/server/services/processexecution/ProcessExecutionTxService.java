@@ -262,6 +262,17 @@ public class ProcessExecutionTxService {
     }
 
     @Transactional
+    public List<ProcessDeletionInfos> deleteExpiredExecutions(Instant deleteBeforeDate) {
+        List<ProcessExecutionEntity> expiredExecutions =
+            processExecutionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBeforeDate);
+        List<ProcessDeletionInfos> infos = expiredExecutions.stream()
+            .map(ProcessDeletionInfos::fromProcessExecutionEntity)
+            .toList();
+        processExecutionRepository.deleteAll(expiredExecutions);
+        return infos;
+    }
+
+    @Transactional
     public void clearResourceReferences(UUID executionId) {
         processExecutionRepository.findById(executionId).ifPresent(execution -> {
             execution.setReportId(null);

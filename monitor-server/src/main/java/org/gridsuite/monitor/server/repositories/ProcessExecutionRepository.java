@@ -21,5 +21,5 @@ import java.util.UUID;
 public interface ProcessExecutionRepository extends JpaRepository<ProcessExecutionEntity, UUID> {
     List<ProcessExecutionEntity> findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
 
-    void deleteAllByScheduledAtBeforeAndRetainedFalse(Instant date);
+    List<ProcessExecutionEntity> findAllByScheduledAtBeforeAndRetainedFalse(Instant date);
 }

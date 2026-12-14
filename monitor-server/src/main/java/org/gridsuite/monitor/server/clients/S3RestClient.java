@@ -25,6 +25,7 @@ import java.util.zip.ZipOutputStream;
  */
 public class S3RestClient {
     private static final Logger LOGGER = LoggerFactory.getLogger(S3RestClient.class);
+    private static final int S3_DELETE_BATCH_SIZE = 1000;
 
     private final S3Client s3Client;
 
@@ -108,6 +109,29 @@ public class S3RestClient {
                         directoryKey, response.errors().size(), response.errors());
                 throw S3Exception.builder().message("S3 deletion failed for " + response.errors().size() + " object(s) in directory: " + directoryKey).build();
             }
+        }
+    }
+
+    public void deleteDirectories(List<String> directoryKeys) {
+        List<ObjectIdentifier> objectsToDelete = directoryKeys.stream()
+                .flatMap(directoryKey -> getFilesKeysInDirectory(directoryKey).stream())
+                .map(key -> ObjectIdentifier.builder().key(key).build())
+                .toList();
+
+        int failures = 0;
+        for (int i = 0; i < objectsToDelete.size(); i += S3_DELETE_BATCH_SIZE) {
+            List<ObjectIdentifier> batch = objectsToDelete.subList(i, Math.min(i + S3_DELETE_BATCH_SIZE, objectsToDelete.size()));
+            DeleteObjectsResponse response = s3Client.deleteObjects(DeleteObjectsRequest.builder()
+                    .bucket(bucketName)
+                    .delete(delete -> delete.objects(batch))
+                    .build());
+            if (!response.errors().isEmpty()) {
+                LOGGER.error("S3 partial deletion failure: {} object(s) could not be deleted: {}", response.errors().size(), response.errors());
+                failures += response.errors().size();
+            }
+        }
+        if (failures > 0) {
+            throw S3Exception.builder().message("S3 deletion failed for " + failures + " object(s) in directories: " + directoryKeys).build();
         }
     }
 }

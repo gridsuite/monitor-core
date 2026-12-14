@@ -14,6 +14,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTrig
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
+import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
@@ -28,6 +29,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -106,7 +108,7 @@ public class ProcessExecutionService {
             return;
         }
         if (payload.getStatus() == ProcessStatus.CANCELED) {
-            processExecutionTxService.getProcessDeletionInfos(executionId).ifPresent(this::cleanExecution);
+            processExecutionTxService.getProcessDeletionInfos(executionId).ifPresent(infos -> cleanExecutions(List.of(infos)));
             processExecutionTxService.deleteExecutionSteps(executionId);
             processExecutionTxService.clearResourceReferences(executionId);
         }
@@ -204,19 +206,54 @@ public class ProcessExecutionService {
     public Optional<UUID> deleteExecution(UUID executionId) {
         Optional<ProcessDeletionInfos> executionDeletionData = processExecutionTxService.deleteExecution(executionId);
         if (executionDeletionData.isPresent()) {
-            cleanExecution(executionDeletionData.get());
+            cleanExecutions(List.of(executionDeletionData.get()));
             return Optional.of(executionId);
         }
         return Optional.empty();
     }
 
-    private void cleanExecution(ProcessDeletionInfos deletionInfos) {
-        deletionInfos.resultInfos().forEach(resultService::deleteResult);
-        if (deletionInfos.reportId() != null) {
-            reportRestClient.deleteReport(deletionInfos.reportId());
+    public int purgeExpiredExecutions(Instant deleteBeforeDate) {
+        List<ProcessDeletionInfos> deletionInfos = processExecutionTxService.deleteExpiredExecutions(deleteBeforeDate);
+        cleanExecutions(deletionInfos);
+        return deletionInfos.size();
+    }
+
+    private void cleanExecutions(List<ProcessDeletionInfos> deletionInfos) {
+        deleteResults(deletionInfos);
+        deleteReports(deletionInfos);
+        deleteDebugDirectories(deletionInfos);
+    }
+
+    private void deleteResults(List<ProcessDeletionInfos> deletionInfos) {
+        Map<ResultType, List<UUID>> resultsByType = deletionInfos.stream()
+            .flatMap(infos -> infos.resultInfos().stream())
+            .collect(Collectors.groupingBy(
+                ResultInfos::resultType,
+                Collectors.mapping(ResultInfos::resultUUID, Collectors.toList())
+            ));
+
+        resultsByType.forEach(resultService::deleteResults);
+    }
+
+    private void deleteReports(List<ProcessDeletionInfos> deletionInfos) {
+        List<UUID> reportIds = deletionInfos.stream()
+            .map(ProcessDeletionInfos::reportId)
+            .filter(Objects::nonNull)
+            .toList();
+
+        if (!reportIds.isEmpty()) {
+            reportRestClient.deleteReports(reportIds);
         }
-        if (deletionInfos.debugLocationFile() != null) {
-            s3RestClient.deleteDirectory(deletionInfos.debugLocationFile());
+    }
+
+    private void deleteDebugDirectories(List<ProcessDeletionInfos> deletionInfos) {
+        List<String> debugLocations = deletionInfos.stream()
+            .map(ProcessDeletionInfos::debugLocationFile)
+            .filter(Objects::nonNull)
+            .toList();
+
+        if (!debugLocations.isEmpty()) {
+            s3RestClient.deleteDirectories(debugLocations);
         }
     }
 

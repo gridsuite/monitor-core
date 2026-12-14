@@ -408,6 +408,26 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
+    void purgeExpiredExecutionsShouldContinueDeletingWhenARemoteDeletionFails() {
+        Instant date = Instant.now();
+        UUID sa = UUID.randomUUID();
+        UUID lf = UUID.randomUUID();
+        UUID report = UUID.randomUUID();
+        when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
+            new ProcessDeletionInfos(report, List.of(new ResultInfos(sa, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1")));
+        doThrow(new RuntimeException("sa failure")).when(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa));
+        doThrow(new RuntimeException("report failure")).when(reportRestClient).deleteReports(List.of(report));
+
+        int purged = processExecutionService.purgeExpiredExecutions(date);
+
+        assertThat(purged).isEqualTo(1);
+        verify(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa));
+        verify(resultService).deleteResults(ResultType.LOADFLOW, List.of(lf));
+        verify(reportRestClient).deleteReports(List.of(report));
+        verify(s3RestClient).deleteDirectories(List.of("debug1"));
+    }
+
+    @Test
     void purgeExpiredExecutionsShouldNotCallClientsWhenNothingToPurge() {
         Instant date = Instant.now();
         when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of());

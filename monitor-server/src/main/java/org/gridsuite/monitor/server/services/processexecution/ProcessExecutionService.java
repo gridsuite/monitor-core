@@ -7,6 +7,7 @@
 package org.gridsuite.monitor.server.services.processexecution;
 
 import com.powsybl.commons.PowsyblException;
+import lombok.extern.slf4j.Slf4j;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
@@ -43,8 +44,11 @@ import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcess
 /**
  * @author Antoine Bouhours <antoine.bouhours at rte-france.com>
  */
+@Slf4j
 @Service
 public class ProcessExecutionService {
+
+    private static final String REMOTE_DELETION_ERROR_MESSAGE = "Failed to delete remote {}";
 
     private final ProcessExecutionTxService processExecutionTxService;
     private final FrontendNotificationService frontendNotificationService;
@@ -217,12 +221,28 @@ public class ProcessExecutionService {
         return deletionInfos.size();
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    // Catch Exception so a failure here doesn't prevent other resources from being deleted.
     private void cleanExecutions(List<ProcessDeletionInfos> deletionInfos) {
-        deleteResults(deletionInfos);
-        deleteReports(deletionInfos);
-        deleteDebugDirectories(deletionInfos);
+        try {
+            deleteResults(deletionInfos);
+        } catch (Exception e) {
+            log.error(REMOTE_DELETION_ERROR_MESSAGE, "results", e);
+        }
+        try {
+            deleteReports(deletionInfos);
+        } catch (Exception e) {
+            log.error(REMOTE_DELETION_ERROR_MESSAGE, "reports", e);
+        }
+        try {
+            deleteDebugDirectories(deletionInfos);
+        } catch (Exception e) {
+            log.error(REMOTE_DELETION_ERROR_MESSAGE, "debug directories", e);
+        }
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    // Catch Exception so a failure here doesn't prevent other resources from being deleted.
     private void deleteResults(List<ProcessDeletionInfos> deletionInfos) {
         Map<ResultType, List<UUID>> resultsByType = deletionInfos.stream()
             .flatMap(infos -> infos.resultInfos().stream())
@@ -231,7 +251,13 @@ public class ProcessExecutionService {
                 Collectors.mapping(ResultInfos::resultUUID, Collectors.toList())
             ));
 
-        resultsByType.forEach(resultService::deleteResults);
+        resultsByType.forEach((type, uuids) -> {
+            try {
+                resultService.deleteResults(type, uuids);
+            } catch (Exception e) {
+                log.error(REMOTE_DELETION_ERROR_MESSAGE, "results of type " + type, e);
+            }
+        });
     }
 
     private void deleteReports(List<ProcessDeletionInfos> deletionInfos) {

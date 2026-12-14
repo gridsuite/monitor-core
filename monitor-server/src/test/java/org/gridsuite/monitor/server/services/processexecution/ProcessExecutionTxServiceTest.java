@@ -1108,4 +1108,36 @@ class ProcessExecutionTxServiceTest {
         verify(executionRepository).findById(executionId);
         verify(executionRepository).save(execution);
     }
+
+    @Test
+    void deleteExpiredExecutionsShouldDeleteAndReturnInfos() {
+        Instant deleteBefore = Instant.now();
+        UUID reportId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .reportId(reportId)
+            .debugFileLocation("debug/file")
+            .steps(new ArrayList<>(List.of(
+                ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
+                    .resultId(resultId).resultType(ResultType.SECURITY_ANALYSIS).build())))
+            .build();
+        List<ProcessExecutionEntity> expired = List.of(execution);
+        when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(expired);
+
+        List<ProcessDeletionInfos> result = processExecutionTxService.deleteExpiredExecutions(deleteBefore);
+
+        assertThat(result).containsExactly(new ProcessDeletionInfos(reportId,
+            List.of(new ResultInfos(resultId, ResultType.SECURITY_ANALYSIS)), "debug/file"));
+        verify(executionRepository).deleteAll(expired);
+    }
+
+    @Test
+    void deleteExpiredExecutionsShouldReturnEmptyWhenNoneExpired() {
+        Instant deleteBefore = Instant.now();
+        when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(List.of());
+
+        assertThat(processExecutionTxService.deleteExpiredExecutions(deleteBefore)).isEmpty();
+        verify(executionRepository).deleteAll(List.of());
+    }
 }

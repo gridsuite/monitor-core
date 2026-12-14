@@ -149,4 +149,28 @@ class ReportRestClientTest {
 
         assertThatThrownBy(() -> reportRestClient.deleteReport(reportId)).isInstanceOf(RestClientException.class);
     }
+
+    @Test
+    void deleteReports() {
+        UUID id1 = UUID.randomUUID();
+        UUID id2 = UUID.randomUUID();
+
+        server.expect(MockRestRequestMatchers.method(HttpMethod.DELETE))
+            .andExpect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.startsWith("http://report-server/v1/reports")))
+            .andExpect(MockRestRequestMatchers.queryParam("reportUuids", id1.toString(), id2.toString()))
+            .andRespond(MockRestResponseCreators.withSuccess());
+
+        assertThatNoException().isThrownBy(() -> reportRestClient.deleteReports(List.of(id1, id2)));
+        server.verify();
+    }
+
+    @Test
+    void deleteReportsFailed() {
+        List<UUID> ids = List.of(UUID.randomUUID());
+
+        server.expect(MockRestRequestMatchers.method(HttpMethod.DELETE))
+            .andRespond(MockRestResponseCreators.withServerError());
+
+        assertThatThrownBy(() -> reportRestClient.deleteReports(ids)).isInstanceOf(RestClientException.class);
+    }
 }

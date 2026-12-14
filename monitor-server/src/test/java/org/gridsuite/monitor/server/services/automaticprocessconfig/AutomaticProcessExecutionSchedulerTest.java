@@ -6,10 +6,10 @@
  */
 package org.gridsuite.monitor.server.services.automaticprocessconfig;
 
-import org.gridsuite.monitor.server.messaging.NotificationService;
 import org.gridsuite.monitor.server.services.processexecution.AutomaticProcessExecutionScheduler;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -26,17 +26,17 @@ import static org.mockito.Mockito.verify;
 class AutomaticProcessExecutionSchedulerTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
         .withUserConfiguration(SchedulerConfiguration.class)
-        .withBean(NotificationService.class, () -> mock(NotificationService.class));
+        .withBean(StreamBridge.class, () -> mock(StreamBridge.class));
 
     @Test
     void publishesConfiguredCaseUuid() {
-        NotificationService notificationService = mock(NotificationService.class);
+        StreamBridge publisher = mock(StreamBridge.class);
         UUID caseUuid = UUID.randomUUID();
-        AutomaticProcessExecutionScheduler scheduler = new AutomaticProcessExecutionScheduler(notificationService, caseUuid);
+        AutomaticProcessExecutionScheduler scheduler = new AutomaticProcessExecutionScheduler(publisher, caseUuid);
 
         scheduler.publishAutomaticExecution();
 
-        verify(notificationService).sendAutomaticExecutionMessage(caseUuid);
+        verify(publisher).send("publishAutomaticExecution-out-0", caseUuid.toString());
     }
 
     @Test

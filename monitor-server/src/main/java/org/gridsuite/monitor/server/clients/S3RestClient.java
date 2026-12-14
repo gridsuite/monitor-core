@@ -93,23 +93,7 @@ public class S3RestClient {
     }
 
     public void deleteDirectory(String directoryKey) {
-        List<ObjectIdentifier> objectsToDelete = getFilesKeysInDirectory(directoryKey)
-                .stream()
-                .map(key -> ObjectIdentifier.builder().key(key).build())
-                .toList();
-
-        if (!objectsToDelete.isEmpty()) {
-            DeleteObjectsResponse response = s3Client.deleteObjects(DeleteObjectsRequest.builder()
-                    .bucket(bucketName)
-                    .delete(delete -> delete.objects(objectsToDelete))
-                    .build());
-
-            if (!response.errors().isEmpty()) {
-                LOGGER.error("S3 partial deletion failure for directory '{}': {} object(s) could not be deleted: {}",
-                        directoryKey, response.errors().size(), response.errors());
-                throw S3Exception.builder().message("S3 deletion failed for " + response.errors().size() + " object(s) in directory: " + directoryKey).build();
-            }
-        }
+        deleteDirectories(List.of(directoryKey));
     }
 
     public void deleteDirectories(List<String> directoryKeys) {

@@ -1112,7 +1112,6 @@ class ProcessExecutionTxServiceTest {
     @Test
     void deleteExpiredExecutionsShouldDeleteAndReturnInfos() {
         Instant deleteBefore = Instant.now();
-        UUID reportId = UUID.randomUUID();
         UUID resultId = UUID.randomUUID();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())

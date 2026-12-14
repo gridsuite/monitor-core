@@ -19,6 +19,7 @@ import java.util.UUID;
  */
 @Component
 @ConditionalOnProperty(prefix = "monitor.automatic-execution", name = "case-uuid")
+//FIXME: Delete this class when automatic execution is fully implemented in the backend and use real notifications
 public class AutomaticProcessExecutionScheduler {
     private static final String PUBLISH_AUTOMATIC_EXECUTION_OUT_0 = "publishAutomaticExecution-out-0";
 

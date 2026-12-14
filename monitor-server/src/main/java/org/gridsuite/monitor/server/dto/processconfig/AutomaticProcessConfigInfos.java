@@ -24,4 +24,8 @@ public record AutomaticProcessConfigInfos(
     public AutomaticProcessConfigInfos withProcessConfigName(String name) {
         return new AutomaticProcessConfigInfos(processConfigUuid, name, processType, changedAt, changedBy);
     }
+
+    public AutomaticProcessConfigInfos withChangedBy(String changedBy) {
+        return new AutomaticProcessConfigInfos(processConfigUuid, processConfigName, processType, changedAt, changedBy);
+    }
 }

@@ -36,6 +36,7 @@ public class MonitorServerExceptionHandler extends AbstractBusinessExceptionHand
     protected HttpStatus mapStatus(MonitorServerBusinessErrorCode errorCode) {
         return switch (errorCode) {
             case DIFFERENT_PROCESS_CONFIG_TYPE, UNSUPPORTED_PROVIDER -> HttpStatus.BAD_REQUEST;
+            case EXECUTION_RETAINED -> HttpStatus.CONFLICT;
         };
     }
 

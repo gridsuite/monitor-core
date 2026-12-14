@@ -18,5 +18,6 @@ import org.mapstruct.Mapping;
 @Mapper(config = MapStructConfig.class)
 public interface ProcessExecutionMapper {
     @Mapping(target = "userIdentity", ignore = true)
+    @Mapping(target = "isDebug", expression = "java(entity.getDebugFileLocation() != null)")
     ProcessExecution toDto(ProcessExecutionEntity entity);
 }

@@ -16,18 +16,16 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
-import org.gridsuite.monitor.server.clients.UserIdentityRestClient;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
-import org.gridsuite.monitor.server.dto.useridentity.UserIdentities;
-import org.gridsuite.monitor.server.dto.useridentity.UserIdentity;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
+import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,7 +68,7 @@ class ProcessExecutionServiceTest {
     private S3RestClient s3RestClient;
 
     @Mock
-    private UserIdentityRestClient userIdentityRestClient;
+    private UserIdentityService userIdentityService;
 
     @Mock
     private ProcessExecutionTxService processExecutionTxService;
@@ -141,6 +139,32 @@ class ProcessExecutionServiceTest {
 
         verify(processExecutionTxService).updateExecution(executionId, update);
         verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void updateExecutionRetainedShouldDelegateAndNotify() {
+        ProcessExecution execution = ProcessExecution.builder()
+            .id(executionId)
+            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .build();
+        when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
+
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, true);
+
+        assertThat(updatedExecutionId).contains(executionId);
+        verify(processExecutionTxService).updateExecutionRetained(executionId, true);
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
+    }
+
+    @Test
+    void updateExecutionRetainedShouldNotNotifyWhenExecutionNotFound() {
+        when(processExecutionTxService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, false);
+
+        assertThat(updatedExecutionId).isEmpty();
+        verify(processExecutionTxService).updateExecutionRetained(executionId, false);
+        verifyNoInteractions(frontendNotificationService);
     }
 
     @Test
@@ -450,11 +474,8 @@ class ProcessExecutionServiceTest {
 
         List<ProcessExecution> executions = List.of(processExecution1, processExecution2);
 
-        Map<String, UserIdentity> userIdentities = new HashMap<>();
-        userIdentities.put(userId, new UserIdentity("titi", "tutu"));
-
-        when(userIdentityRestClient.getUserIdentities(List.of(processExecution1.userId())))
-            .thenReturn(new UserIdentities(userIdentities));
+        when(userIdentityService.getFullNames(Set.of(userId)))
+            .thenReturn(Map.of(userId, "titi tutu"));
 
         when(processExecutionTxService.getProcessExecutions()).thenReturn(executions);
 
@@ -468,20 +489,16 @@ class ProcessExecutionServiceTest {
     void getExecutionReturnsExecution() {
         ProcessExecution processExecution = mock(ProcessExecution.class);
         ProcessExecution processExecutionWithUserIdentity = mock(ProcessExecution.class);
-        Map<String, UserIdentity> userIdentities = new HashMap<>();
-        userIdentities.put(userId, new UserIdentity("titi", "tutu"));
-
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(processExecution));
         when(processExecution.userId()).thenReturn(userId);
-        when(userIdentityRestClient.getUserIdentities(List.of(processExecution.userId())))
-            .thenReturn(new UserIdentities(userIdentities));
+        when(userIdentityService.getFullName(userId)).thenReturn("titi tutu");
         when(processExecution.withUserIdentity("titi tutu")).thenReturn(processExecutionWithUserIdentity);
 
         Optional<ProcessExecution> result = processExecutionService.getExecution(executionId);
 
         assertThat(result).contains(processExecutionWithUserIdentity);
         verify(processExecutionTxService).getExecution(executionId);
-        verify(userIdentityRestClient).getUserIdentities(List.of(processExecution.userId()));
+        verify(userIdentityService).getFullName(userId);
     }
 
     @Test

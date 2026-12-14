@@ -1,5 +1,6 @@
 package org.gridsuite.monitor.server.services.processexecution;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.gridsuite.monitor.server.repositories.ProcessExecutionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,7 @@ public class ProcessExecutionPurgeScheduler {
     }
 
     @Scheduled(cron = "${monitor.process-execution.purge.cron}", zone = "UTC")
+    @SchedulerLock(name = "ProcessExecutionPurgeScheduler_purgeExpiredProcessExecutions")
     @Transactional
     public void purgeExpiredProcessExecutions() {
         Instant now = Instant.now();

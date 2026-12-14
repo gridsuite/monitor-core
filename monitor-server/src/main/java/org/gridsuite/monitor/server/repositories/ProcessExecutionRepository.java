@@ -10,6 +10,7 @@ import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEn
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,4 +20,6 @@ import java.util.UUID;
 @Repository
 public interface ProcessExecutionRepository extends JpaRepository<ProcessExecutionEntity, UUID> {
     List<ProcessExecutionEntity> findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
+
+    void deleteAllByScheduledAtBeforeAndRetainedFalse(Instant date);
 }

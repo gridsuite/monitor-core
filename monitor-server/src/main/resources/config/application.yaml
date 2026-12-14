@@ -39,6 +39,10 @@ monitor:
   automatic-execution:
     interval: PT30M
     case-uuid: 'f0d7fc6c-058d-4d77-b954-4b0f630eaa5b'
+  process-execution:
+    purge:
+      cron: 0 0 3 * * ?
+      retention-days: 7
 
 powsybl-ws:
   autoconfigure:

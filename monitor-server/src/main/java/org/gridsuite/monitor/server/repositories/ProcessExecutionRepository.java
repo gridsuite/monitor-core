@@ -8,6 +8,7 @@ package org.gridsuite.monitor.server.repositories;
 
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -19,4 +20,14 @@ import java.util.UUID;
 @Repository
 public interface ProcessExecutionRepository extends JpaRepository<ProcessExecutionEntity, UUID> {
     List<ProcessExecutionEntity> findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
+
+    @Query(value = """
+        SELECT DISTINCT ON (execution.type) execution.*
+        FROM process_execution execution
+        WHERE execution.user_id = :userId
+          AND execution.status = 'RUNNING'
+          AND execution.scheduled_at IS NOT NULL
+        ORDER BY execution.type, execution.scheduled_at ASC, execution.id ASC
+        """, nativeQuery = true)
+    List<ProcessExecutionEntity> findOldestRunningByUserIdGroupByProcessType(String userId);
 }

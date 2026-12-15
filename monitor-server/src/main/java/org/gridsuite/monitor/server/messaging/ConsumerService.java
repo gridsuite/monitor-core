@@ -37,9 +37,6 @@ public class ConsumerService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ConsumerService.class);
 
-    @Value("${monitor.automatic-execution.case-origin:}")
-    private String configuredCaseOrigin;
-
     public static final String HEADER_MESSAGE_TYPE = "messageType";
     public static final String HEADER_EXECUTION_ID = "executionId";
     public static final String HEADER_PROCESS_TYPE = "processType";
@@ -50,12 +47,18 @@ public class ConsumerService {
     private final ProcessExecutionService processExecutionService;
     private final AutomaticProcessExecutionService automaticProcessExecutionService;
     private final ObjectMapper objectMapper;
+    private final String configuredCaseOrigin;
 
     @Autowired
-    public ConsumerService(ProcessExecutionService processExecutionService, AutomaticProcessExecutionService automaticProcessExecutionService, ObjectMapper objectMapper) {
+    public ConsumerService(
+            ProcessExecutionService processExecutionService,
+            AutomaticProcessExecutionService automaticProcessExecutionService,
+            ObjectMapper objectMapper,
+            @Value("${monitor.automatic-execution.case-origin:}") String configuredCaseOrigin) {
         this.processExecutionService = processExecutionService;
         this.automaticProcessExecutionService = automaticProcessExecutionService;
         this.objectMapper = objectMapper;
+        this.configuredCaseOrigin = configuredCaseOrigin;
     }
 
     @Bean

@@ -30,7 +30,7 @@ spring:
           group: dlq
         consumeCaseImported-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}caseimport.imported
-          group: caseImportedGroup
+          group: monitorCaseImportGroup
       output-bindings: publishRunSecurityAnalysis-out-0;publishRunLoadFlow-out-0;publishRunShortCircuit-out-0;publishMonitorUpdate-out-0
 
 monitor:

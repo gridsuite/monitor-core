@@ -32,7 +32,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.GenericMessage;
 import org.springframework.messaging.support.MessageBuilder;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.UncheckedIOException;
 import java.time.Instant;
@@ -66,8 +65,7 @@ class ConsumerServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
-        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper);
-        ReflectionTestUtils.setField(consumerService, "configuredCaseOrigin", "default");
+        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper, "default");
     }
 
     @Test

@@ -221,23 +221,19 @@ public class ProcessExecutionService {
         return deletionInfos.size();
     }
 
+    private void cleanExecutions(List<ProcessDeletionInfos> deletionInfos) {
+        safeDelete(() -> deleteResults(deletionInfos), "results");
+        safeDelete(() -> deleteReports(deletionInfos), "reports");
+        safeDelete(() -> deleteDebugDirectories(deletionInfos), "debug directories");
+    }
+
     @SuppressWarnings("checkstyle:IllegalCatch")
     // Catch Exception so a failure here doesn't prevent other resources from being deleted.
-    private void cleanExecutions(List<ProcessDeletionInfos> deletionInfos) {
+    private void safeDelete(Runnable deletion, String resourceType) {
         try {
-            deleteResults(deletionInfos);
+            deletion.run();
         } catch (Exception e) {
-            log.error(REMOTE_DELETION_ERROR_MESSAGE, "results", e);
-        }
-        try {
-            deleteReports(deletionInfos);
-        } catch (Exception e) {
-            log.error(REMOTE_DELETION_ERROR_MESSAGE, "reports", e);
-        }
-        try {
-            deleteDebugDirectories(deletionInfos);
-        } catch (Exception e) {
-            log.error(REMOTE_DELETION_ERROR_MESSAGE, "debug directories", e);
+            log.error(REMOTE_DELETION_ERROR_MESSAGE, resourceType, e);
         }
     }
 

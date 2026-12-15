@@ -32,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.GenericMessage;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.UncheckedIOException;
 import java.time.Instant;
@@ -66,15 +67,35 @@ class ConsumerServiceTest {
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
         consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper);
+        ReflectionTestUtils.setField(consumerService, "configuredCaseOrigin", "default");
     }
 
     @Test
-    void consumeAutomaticExecutionMessage() {
+    void consumeCaseImportedMessageWhenCaseOriginMatches() {
         UUID caseUuid = UUID.randomUUID();
+        String caseOrigin = "default";
 
-        consumerService.consumeAutomaticExecution().accept(caseUuid.toString());
+        Message<UUID> message = MessageBuilder.withPayload(caseUuid)
+                .setHeader("caseOrigin", caseOrigin)
+                .build();
+
+        consumerService.consumeCaseImported().accept(message);
 
         verify(automaticProcessExecutionService).executeAutomaticProcesses(caseUuid);
+    }
+
+    @Test
+    void consumeCaseImportedMessageWhenCaseOriginDoesNotMatch() {
+        UUID caseUuid = UUID.randomUUID();
+        String caseOrigin = "other-origin";
+
+        Message<UUID> message = MessageBuilder.withPayload(caseUuid)
+                .setHeader("caseOrigin", caseOrigin)
+                .build();
+
+        consumerService.consumeCaseImported().accept(message);
+
+        verify(automaticProcessExecutionService, never()).executeAutomaticProcesses(caseUuid);
     }
 
     @ParameterizedTest

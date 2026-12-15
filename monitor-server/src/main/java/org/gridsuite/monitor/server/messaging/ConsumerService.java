@@ -19,6 +19,7 @@ import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionSe
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
@@ -35,6 +36,9 @@ import java.util.function.Consumer;
 public class ConsumerService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ConsumerService.class);
+
+    @Value("${monitor.automatic-execution.case-origin:}")
+    private String configuredCaseOrigin;
 
     public static final String HEADER_MESSAGE_TYPE = "messageType";
     public static final String HEADER_EXECUTION_ID = "executionId";
@@ -55,8 +59,20 @@ public class ConsumerService {
     }
 
     @Bean
-    public Consumer<String> consumeAutomaticExecution() {
-        return payload -> automaticProcessExecutionService.executeAutomaticProcesses(UUID.fromString(payload));
+    public Consumer<Message<UUID>> consumeCaseImported() {
+        return message -> {
+            UUID caseUuid = message.getPayload();
+            String caseOrigin = message.getHeaders().get("caseOrigin", String.class);
+
+            LOGGER.debug("Received case imported: uuid={}, origin={}", caseUuid, caseOrigin);
+
+            if (configuredCaseOrigin != null && configuredCaseOrigin.equals(caseOrigin)) {
+                LOGGER.info("Case origin matches configuration ({}), executing automatic processes for case {}", configuredCaseOrigin, caseUuid);
+                automaticProcessExecutionService.executeAutomaticProcesses(caseUuid);
+            } else {
+                LOGGER.debug("Case origin '{}' does not match configured origin '{}', skipping automatic execution", caseOrigin, configuredCaseOrigin);
+            }
+        };
     }
 
     @Bean

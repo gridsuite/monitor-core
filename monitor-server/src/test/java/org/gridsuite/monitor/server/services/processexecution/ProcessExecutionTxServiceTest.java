@@ -1110,25 +1110,35 @@ class ProcessExecutionTxServiceTest {
     }
 
     @Test
-    void deleteExpiredExecutionsShouldDeleteAndReturnInfos() {
+    void deleteExpiredExecutionsShouldDeleteTerminalStatusOnlyAndReturnInfos() {
         Instant deleteBefore = Instant.now();
         UUID resultId = UUID.randomUUID();
-        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+        ProcessExecutionEntity executionWithTerminalStatus = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
             .reportId(reportId)
             .debugFileLocation("debug/file")
             .steps(new ArrayList<>(List.of(
                 ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
                     .resultId(resultId).resultType(ResultType.SECURITY_ANALYSIS).build())))
+            .status(ProcessStatus.COMPLETED)
             .build();
-        List<ProcessExecutionEntity> expired = List.of(execution);
+        ProcessExecutionEntity executionWithOtherStatus = ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .reportId(UUID.randomUUID())
+            .debugFileLocation("debug/file2")
+            .steps(new ArrayList<>(List.of(
+                ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
+                    .resultId(resultId).resultType(ResultType.LOADFLOW).build())))
+            .status(ProcessStatus.RUNNING)
+            .build();
+        List<ProcessExecutionEntity> expired = List.of(executionWithTerminalStatus, executionWithOtherStatus);
         when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(expired);
 
         List<ProcessDeletionInfos> result = processExecutionTxService.deleteExpiredExecutions(deleteBefore);
 
         assertThat(result).containsExactly(new ProcessDeletionInfos(reportId,
             List.of(new ResultInfos(resultId, ResultType.SECURITY_ANALYSIS)), "debug/file"));
-        verify(executionRepository).deleteAll(expired);
+        verify(executionRepository).deleteAll(List.of(executionWithTerminalStatus));
     }
 
     @Test

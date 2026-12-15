@@ -245,7 +245,7 @@ public class ProcessExecutionController {
         if (status == null) {
             return ResponseEntity.notFound().build();
         }
-        if (status != ProcessStatus.COMPLETED && status != ProcessStatus.FAILED && status != ProcessStatus.CANCELED) {
+        if (!status.isTerminal()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
 

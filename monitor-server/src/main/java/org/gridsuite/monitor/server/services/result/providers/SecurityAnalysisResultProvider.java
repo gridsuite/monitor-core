@@ -11,6 +11,7 @@ import org.gridsuite.monitor.server.clients.SecurityAnalysisRestClient;
 import org.gridsuite.monitor.server.services.result.ResultProvider;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.springframework.stereotype.Service;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -42,5 +43,10 @@ public class SecurityAnalysisResultProvider implements ResultProvider {
     @Override
     public void deleteResult(UUID resultId) {
         securityAnalysisRestClient.deleteResult(resultId);
+    }
+
+    @Override
+    public void deleteResults(List<UUID> resultIds) {
+        securityAnalysisRestClient.deleteResults(resultIds);
     }
 }

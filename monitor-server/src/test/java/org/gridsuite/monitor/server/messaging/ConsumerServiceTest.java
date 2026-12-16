@@ -65,16 +65,35 @@ class ConsumerServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
-        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper);
+        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper, "default");
     }
 
     @Test
-    void consumeAutomaticExecutionMessage() {
+    void consumeCaseImportedMessageWhenCaseOriginMatches() {
         UUID caseUuid = UUID.randomUUID();
+        String caseOrigin = "default";
 
-        consumerService.consumeAutomaticExecution().accept(caseUuid.toString());
+        Message<UUID> message = MessageBuilder.withPayload(caseUuid)
+                .setHeader("caseOrigin", caseOrigin)
+                .build();
+
+        consumerService.consumeCaseImported().accept(message);
 
         verify(automaticProcessExecutionService).executeAutomaticProcesses(caseUuid);
+    }
+
+    @Test
+    void consumeCaseImportedMessageWhenCaseOriginDoesNotMatch() {
+        UUID caseUuid = UUID.randomUUID();
+        String caseOrigin = "other-origin";
+
+        Message<UUID> message = MessageBuilder.withPayload(caseUuid)
+                .setHeader("caseOrigin", caseOrigin)
+                .build();
+
+        consumerService.consumeCaseImported().accept(message);
+
+        verify(automaticProcessExecutionService, never()).executeAutomaticProcesses(caseUuid);
     }
 
     @ParameterizedTest

@@ -82,4 +82,14 @@ class ShortCircuitResultProviderTest {
         verify(shortCircuitRestClient).exportResult(id, queryParams, "");
         verifyNoMoreInteractions(shortCircuitRestClient);
     }
+
+    @Test
+    void deleteResultsShouldDelegateToShortCircuitRestClient() {
+        java.util.List<UUID> ids = java.util.List.of(UUID.randomUUID(), UUID.randomUUID());
+
+        provider.deleteResults(ids);
+
+        verify(shortCircuitRestClient).deleteResults(ids);
+        verifyNoMoreInteractions(shortCircuitRestClient);
+    }
 }

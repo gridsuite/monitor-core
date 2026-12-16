@@ -12,6 +12,7 @@ import org.gridsuite.monitor.server.services.result.ResultProvider;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -43,5 +44,10 @@ public class ShortCircuitResultProvider implements ResultProvider {
     @Override
     public void deleteResult(UUID resultId) {
         shortCircuitRestClient.deleteResult(resultId);
+    }
+
+    @Override
+    public void deleteResults(List<UUID> resultIds) {
+        shortCircuitRestClient.deleteResults(resultIds);
     }
 }

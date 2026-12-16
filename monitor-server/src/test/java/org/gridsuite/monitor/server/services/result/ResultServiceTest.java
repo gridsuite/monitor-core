@@ -86,4 +86,25 @@ class ResultServiceTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Unsupported result type: " + ResultType.SECURITY_ANALYSIS);
     }
+
+    @Test
+    void deleteResultsShouldDelegateToCorrectProvider() {
+        List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID());
+        when(resultProvider.getType()).thenReturn(ResultType.SECURITY_ANALYSIS);
+        resultService = new ResultService(List.of(resultProvider));
+
+        resultService.deleteResults(ResultType.SECURITY_ANALYSIS, ids);
+
+        verify(resultProvider).deleteResults(ids);
+    }
+
+    @Test
+    void deleteResultsShouldThrowExceptionWhenProviderNotFound() {
+        List<UUID> ids = List.of(UUID.randomUUID());
+        ResultService emptyService = new ResultService(List.of());
+
+        assertThatThrownBy(() -> emptyService.deleteResults(ResultType.SECURITY_ANALYSIS, ids))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Unsupported result type: " + ResultType.SECURITY_ANALYSIS);
+    }
 }

@@ -8,6 +8,7 @@ package org.gridsuite.monitor.server.services.result;
 
 import org.gridsuite.monitor.commons.types.result.ResultType;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -21,4 +22,6 @@ public interface ResultProvider {
     byte[] exportResult(UUID resultId, ResultQueryParams queryParams, String csvTranslations);
 
     void deleteResult(UUID resultId);
+
+    void deleteResults(List<UUID> resultIds);
 }

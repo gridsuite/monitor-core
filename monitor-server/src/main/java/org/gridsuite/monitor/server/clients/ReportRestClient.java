@@ -11,6 +11,7 @@ import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -91,6 +92,13 @@ public class ReportRestClient {
     public void deleteReport(UUID reportId) {
         restClient.delete()
             .uri("/{reportId}", reportId)
+            .retrieve()
+            .toBodilessEntity();
+    }
+
+    public void deleteReports(List<UUID> reportUuids) {
+        restClient.method(HttpMethod.DELETE)
+            .uri(uriBuilder -> uriBuilder.queryParam("reportUuids", reportUuids).build())
             .retrieve()
             .toBodilessEntity();
     }

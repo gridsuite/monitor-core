@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -84,10 +85,14 @@ public class SecurityAnalysisRestClient {
     }
 
     public void deleteResult(UUID resultUuid) {
+        deleteResults(List.of(resultUuid));
+    }
+
+    public void deleteResults(List<UUID> resultUuids) {
         restClient.delete()
             .uri(uriBuilder -> uriBuilder
                 .path("/results")
-                .queryParam("resultsUuids", resultUuid)
+                .queryParam("resultsUuids", resultUuids)
                 .build())
             .retrieve()
             .toBodilessEntity();

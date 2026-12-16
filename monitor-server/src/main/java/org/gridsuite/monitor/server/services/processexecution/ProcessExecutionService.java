@@ -7,6 +7,7 @@
 package org.gridsuite.monitor.server.services.processexecution;
 
 import com.powsybl.commons.PowsyblException;
+import lombok.extern.slf4j.Slf4j;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
@@ -14,6 +15,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTrig
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
+import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
@@ -42,8 +44,11 @@ import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcess
 /**
  * @author Antoine Bouhours <antoine.bouhours at rte-france.com>
  */
+@Slf4j
 @Service
 public class ProcessExecutionService {
+
+    private static final String REMOTE_DELETION_ERROR_MESSAGE = "Failed to delete remote {}";
 
     private final ProcessExecutionTxService processExecutionTxService;
     private final FrontendNotificationService frontendNotificationService;
@@ -106,7 +111,7 @@ public class ProcessExecutionService {
             return;
         }
         if (payload.getStatus() == ProcessStatus.CANCELED) {
-            processExecutionTxService.getProcessDeletionInfos(executionId).ifPresent(this::cleanExecution);
+            processExecutionTxService.getProcessDeletionInfos(executionId).ifPresent(infos -> cleanExecutions(List.of(infos)));
             processExecutionTxService.deleteExecutionSteps(executionId);
             processExecutionTxService.clearResourceReferences(executionId);
         }
@@ -204,19 +209,72 @@ public class ProcessExecutionService {
     public Optional<UUID> deleteExecution(UUID executionId) {
         Optional<ProcessDeletionInfos> executionDeletionData = processExecutionTxService.deleteExecution(executionId);
         if (executionDeletionData.isPresent()) {
-            cleanExecution(executionDeletionData.get());
+            cleanExecutions(List.of(executionDeletionData.get()));
             return Optional.of(executionId);
         }
         return Optional.empty();
     }
 
-    private void cleanExecution(ProcessDeletionInfos deletionInfos) {
-        deletionInfos.resultInfos().forEach(resultService::deleteResult);
-        if (deletionInfos.reportId() != null) {
-            reportRestClient.deleteReport(deletionInfos.reportId());
+    public int purgeExpiredExecutions(Instant deleteBeforeDate) {
+        List<ProcessDeletionInfos> deletionInfos = processExecutionTxService.deleteExpiredExecutions(deleteBeforeDate);
+        cleanExecutions(deletionInfos);
+        return deletionInfos.size();
+    }
+
+    private void cleanExecutions(List<ProcessDeletionInfos> deletionInfos) {
+        safeDelete(() -> deleteResults(deletionInfos), "results");
+        safeDelete(() -> deleteReports(deletionInfos), "reports");
+        safeDelete(() -> deleteDebugDirectories(deletionInfos), "debug directories");
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    // Catch Exception so a failure here doesn't prevent other resources from being deleted.
+    private void safeDelete(Runnable deletion, String resourceType) {
+        try {
+            deletion.run();
+        } catch (Exception e) {
+            log.error(REMOTE_DELETION_ERROR_MESSAGE, resourceType, e);
         }
-        if (deletionInfos.debugLocationFile() != null) {
-            s3RestClient.deleteDirectory(deletionInfos.debugLocationFile());
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    // Catch Exception so a failure here doesn't prevent other resources from being deleted.
+    private void deleteResults(List<ProcessDeletionInfos> deletionInfos) {
+        Map<ResultType, List<UUID>> resultsByType = deletionInfos.stream()
+            .flatMap(infos -> infos.resultInfos().stream())
+            .collect(Collectors.groupingBy(
+                ResultInfos::resultType,
+                Collectors.mapping(ResultInfos::resultUUID, Collectors.toList())
+            ));
+
+        resultsByType.forEach((type, uuids) -> {
+            try {
+                resultService.deleteResults(type, uuids);
+            } catch (Exception e) {
+                log.error(REMOTE_DELETION_ERROR_MESSAGE, "results of type " + type, e);
+            }
+        });
+    }
+
+    private void deleteReports(List<ProcessDeletionInfos> deletionInfos) {
+        List<UUID> reportIds = deletionInfos.stream()
+            .map(ProcessDeletionInfos::reportId)
+            .filter(Objects::nonNull)
+            .toList();
+
+        if (!reportIds.isEmpty()) {
+            reportRestClient.deleteReports(reportIds);
+        }
+    }
+
+    private void deleteDebugDirectories(List<ProcessDeletionInfos> deletionInfos) {
+        List<String> debugLocations = deletionInfos.stream()
+            .map(ProcessDeletionInfos::debugLocationFile)
+            .filter(Objects::nonNull)
+            .toList();
+
+        if (!debugLocations.isEmpty()) {
+            s3RestClient.deleteDirectories(debugLocations);
         }
     }
 

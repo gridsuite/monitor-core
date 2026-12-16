@@ -1,15 +1,14 @@
 package org.gridsuite.monitor.server.metrics;
 
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.TimeGauge;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
-import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
+import org.gridsuite.monitor.server.metrics.dto.ProcessTypeCount;
 import org.gridsuite.monitor.server.repositories.ProcessExecutionRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +21,7 @@ import static org.gridsuite.monitor.server.services.processexecution.AutomaticPr
 public class MonitorMetrics {
 
     private final ProcessExecutionRepository repository;
-    private final Map<String, AtomicLong> durationByType = new HashMap<>();
+    private final Map<String, AtomicLong> scheduledExecutionByType = new HashMap<>();
 
     public MonitorMetrics(ProcessExecutionRepository repository,
                                  MeterRegistry registry) {
@@ -33,11 +32,11 @@ public class MonitorMetrics {
     private void initializeMetrics(MeterRegistry registry) {
         for (ProcessType type : ProcessType.values()) {
             AtomicLong durationMillis = new AtomicLong();
-            durationByType.put(type.name(), durationMillis);
+            scheduledExecutionByType.put(type.name(), durationMillis);
 
-            TimeGauge.builder("monitor.process.running.duration",
-                    durationMillis, TimeUnit.MILLISECONDS, AtomicLong::get)
-                .description("Elapsed time of the oldest running execution")
+            Gauge.builder("monitor.process.scheduled.count",
+                    durationMillis, AtomicLong::get)
+                .description("Scheduled process execution count")
                 .tag("processType", type.name())
                 .register(registry);
         }
@@ -45,16 +44,14 @@ public class MonitorMetrics {
 
     @Scheduled(fixedRate = 5, timeUnit = TimeUnit.SECONDS)
     public void computeMetrics() {
-        List<ProcessExecutionEntity> runningProcessExecutions = repository.findOldestRunningByUserIdGroupByProcessType(AUTOMATIC_USER_ID);
-        Instant now = Instant.now();
+        List<ProcessTypeCount> scheduledExecutionsCount = repository.countScheduledByProcessTypeByUserId(AUTOMATIC_USER_ID);
 
-        Map<String, Long> newDurations = new HashMap<>();
-        for (ProcessExecutionEntity processExecution : runningProcessExecutions) {
-            long elapsedMillis = Duration.between(processExecution.getScheduledAt(), now).toMillis();
-            newDurations.put(processExecution.getType(), elapsedMillis);
+        Map<String, Long> newCounts = new HashMap<>();
+        for (ProcessTypeCount countByType : scheduledExecutionsCount) {
+            newCounts.put(countByType.processType(), countByType.count());
         }
 
-        durationByType.forEach((type, gauge) ->
-            gauge.set(newDurations.getOrDefault(type, 0L)));
+        scheduledExecutionByType.forEach((type, gauge) ->
+            gauge.set(newCounts.getOrDefault(type, 0L)));
     }
 }

@@ -7,6 +7,7 @@
 package org.gridsuite.monitor.server.repositories;
 
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
+import org.gridsuite.monitor.server.metrics.dto.ProcessTypeCount;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -22,12 +23,10 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
     List<ProcessExecutionEntity> findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
 
     @Query(value = """
-        SELECT DISTINCT ON (execution.type) execution.*
-        FROM process_execution execution
-        WHERE execution.user_id = :userId
-          AND execution.status = 'RUNNING'
-          AND execution.scheduled_at IS NOT NULL
-        ORDER BY execution.type, execution.scheduled_at ASC, execution.id ASC
-        """, nativeQuery = true)
-    List<ProcessExecutionEntity> findOldestRunningByUserIdGroupByProcessType(String userId);
+            SELECT pe.type AS processType, COUNT(pe) AS count
+                FROM ProcessExecutionEntity pe
+                WHERE pe.status = 'SCHEDULED'
+                GROUP BY pe.type
+        """)
+    List<ProcessTypeCount> countScheduledByProcessTypeByUserId(String userId);
 }

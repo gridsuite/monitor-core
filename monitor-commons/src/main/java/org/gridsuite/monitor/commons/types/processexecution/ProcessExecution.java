@@ -25,6 +25,7 @@ public record ProcessExecution(
     String type,
     @NotNull
     UUID caseUuid,
+    @NotNull
     String caseName,
     @NotNull
     UUID processConfigId,

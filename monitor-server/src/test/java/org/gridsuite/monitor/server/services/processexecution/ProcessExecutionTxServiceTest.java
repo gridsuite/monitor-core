@@ -118,6 +118,17 @@ class ProcessExecutionTxServiceTest {
     }
 
     @Test
+    void getProcessConfigDelegatesToProcessConfigService() {
+        UUID processConfigId = UUID.randomUUID();
+        PersistedProcessConfig persistedProcessConfig = new PersistedProcessConfig(UUID.randomUUID(), securityAnalysisConfig);
+        when(processConfigService.getProcessConfig(processConfigId)).thenReturn(Optional.of(persistedProcessConfig));
+
+        assertThat(processExecutionTxService.getProcessConfig(processConfigId)).contains(persistedProcessConfig);
+
+        verify(processConfigService).getProcessConfig(processConfigId);
+    }
+
+    @Test
     void updateExecutionStatusShouldUpdateStatusOnly() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(executionId)

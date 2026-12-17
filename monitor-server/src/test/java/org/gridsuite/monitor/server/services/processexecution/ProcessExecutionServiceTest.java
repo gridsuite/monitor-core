@@ -10,12 +10,15 @@ import com.powsybl.commons.PowsyblException;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.processconfig.ModificationInfo;
+import org.gridsuite.monitor.commons.types.processconfig.ProcessConfig;
 import org.gridsuite.monitor.commons.types.processconfig.SecurityAnalysisConfig;
 import org.gridsuite.monitor.commons.types.processexecution.*;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
+import org.gridsuite.monitor.server.clients.ExploreRestClient;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -40,6 +43,7 @@ import java.time.Instant;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_STEPS_UPDATED;
 import static org.gridsuite.monitor.commons.types.processexecution.UpdateProcessType.PROCESS_EXECUTION_UPDATED;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -69,6 +73,9 @@ class ProcessExecutionServiceTest {
 
     @Mock
     private UserIdentityService userIdentityService;
+
+    @Mock
+    private ExploreRestClient exploreRestClient;
 
     @Mock
     private ProcessExecutionTxService processExecutionTxService;
@@ -509,6 +516,61 @@ class ProcessExecutionServiceTest {
 
         assertThat(result).isEmpty();
         verify(processExecutionTxService).getExecution(executionId);
+    }
+
+    @Test
+    void createContingencyStudyCreatesStudyFromSecurityAnalysisExecution() {
+        UUID processConfigId = UUID.randomUUID();
+        UUID parentFolderId = UUID.randomUUID();
+        UUID studyId = UUID.randomUUID();
+        ProcessExecution execution = ProcessExecution.builder().caseUuid(caseUuid).processConfigId(processConfigId).build();
+        PersistedProcessConfig persistedConfig = new PersistedProcessConfig(processConfigId, securityAnalysisConfig);
+        when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(execution));
+        when(processExecutionTxService.getProcessConfig(processConfigId)).thenReturn(Optional.of(persistedConfig));
+        when(exploreRestClient.createStudy("study", caseUuid, securityAnalysisConfig.loadflowParametersUuid(), parentFolderId,
+            securityAnalysisConfig.modifications())).thenReturn(studyId);
+
+        assertThat(processExecutionService.createContingencyStudy(executionId, parentFolderId, "study", userId)).contains(studyId);
+
+        verify(exploreRestClient).createStudy("study", caseUuid, securityAnalysisConfig.loadflowParametersUuid(), parentFolderId,
+            securityAnalysisConfig.modifications());
+    }
+
+    @Test
+    void createContingencyStudyReturnsEmptyWhenExecutionIsMissing() {
+        when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.empty());
+
+        assertThat(processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study", userId)).isEmpty();
+
+        verify(processExecutionTxService, never()).getProcessConfig(any());
+        verifyNoInteractions(exploreRestClient);
+    }
+
+    @Test
+    void createContingencyStudyFailsWhenProcessConfigIsMissing() {
+        ProcessExecution execution = ProcessExecution.builder().caseUuid(caseUuid).processConfigId(UUID.randomUUID()).build();
+        when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(execution));
+        when(processExecutionTxService.getProcessConfig(execution.processConfigId())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study", userId))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Process config not found for the execution");
+    }
+
+    @Test
+    void createContingencyStudyFailsForNonSecurityAnalysisConfig() {
+        UUID processConfigId = UUID.randomUUID();
+        ProcessExecution execution = ProcessExecution.builder().caseUuid(caseUuid).processConfigId(processConfigId).build();
+        ProcessConfig processConfig = mock(ProcessConfig.class);
+        when(processConfig.processType()).thenReturn(ProcessType.LOADFLOW);
+        when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(execution));
+        when(processExecutionTxService.getProcessConfig(processConfigId))
+            .thenReturn(Optional.of(new PersistedProcessConfig(processConfigId, processConfig)));
+
+        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study", userId))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Process config type must be : " + ProcessType.SECURITY_ANALYSIS);
+        verifyNoInteractions(exploreRestClient);
     }
 
     @Test

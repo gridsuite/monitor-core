@@ -61,6 +61,7 @@ public class ProcessExecutionTxService {
     @Transactional
     public Optional<ProcessCreationResult> createExecution(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         UUID executionId,
@@ -80,6 +81,7 @@ public class ProcessExecutionTxService {
                 .id(executionId)
                 .type(persistedProcessConfig.processConfig().processType().name())
                 .caseUuid(caseUuid)
+                .caseName(caseName)
                 .processConfigId(persistedProcessConfig.id())
                 .status(ProcessStatus.SCHEDULED)
                 .triggerType(triggerType)

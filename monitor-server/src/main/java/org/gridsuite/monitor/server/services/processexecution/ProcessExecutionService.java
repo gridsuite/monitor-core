@@ -76,6 +76,7 @@ public class ProcessExecutionService {
 
     public Optional<UUID> executeProcess(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         boolean isDebug,
@@ -85,7 +86,7 @@ public class ProcessExecutionService {
         UUID reportId = UUID.randomUUID();
 
         Optional<ProcessCreationResult> result = processExecutionTxService.createExecution(
-            caseUuid, userId, processConfigId, executionId, reportId, isDebug, triggerType
+            caseUuid, caseName, userId, processConfigId, executionId, reportId, isDebug, triggerType
         );
 
         if (result.isEmpty()) {

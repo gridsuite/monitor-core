@@ -25,6 +25,7 @@ public record ProcessExecution(
     String type,
     @NotNull
     UUID caseUuid,
+    String caseName,
     @NotNull
     UUID processConfigId,
     @NotNull
@@ -48,6 +49,7 @@ public record ProcessExecution(
                 id,
                 type,
                 caseUuid,
+                caseName,
                 processConfigId,
                 status,
                 triggerType,

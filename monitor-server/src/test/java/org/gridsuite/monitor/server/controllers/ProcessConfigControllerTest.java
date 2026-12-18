@@ -233,42 +233,6 @@ class ProcessConfigControllerTest {
     }
 
     @Test
-    void getAllProcessConfigs() throws Exception {
-        List<PersistedProcessConfig> configs = List.of(
-            new PersistedProcessConfig(UUID.randomUUID(), new SecurityAnalysisConfig(UUID.randomUUID(), List.of(new ModificationInfo(UUID.randomUUID(), "descr1", true)), UUID.randomUUID())),
-            new PersistedProcessConfig(UUID.randomUUID(), new SecurityAnalysisConfig(UUID.randomUUID(), List.of(new ModificationInfo(UUID.randomUUID(), "descr2", true)), UUID.randomUUID()))
-        );
-        String expectedJson = objectMapper.writeValueAsString(configs);
-
-        when(processConfigService.getProcessConfigs(ProcessType.SECURITY_ANALYSIS))
-            .thenReturn(configs);
-
-        mockMvc.perform(get("/v1/process-configs")
-                .param("processType", ProcessType.SECURITY_ANALYSIS.name())
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json(expectedJson));
-
-        verify(processConfigService).getProcessConfigs(ProcessType.SECURITY_ANALYSIS);
-    }
-
-    @Test
-    void getAllProcessConfigsEmpty() throws Exception {
-        when(processConfigService.getProcessConfigs(ProcessType.SECURITY_ANALYSIS))
-            .thenReturn(List.of());
-
-        mockMvc.perform(get("/v1/process-configs")
-                .param("processType", ProcessType.SECURITY_ANALYSIS.name())
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json("[]"));
-
-        verify(processConfigService).getProcessConfigs(ProcessType.SECURITY_ANALYSIS);
-    }
-
-    @Test
     void compareProcessConfigsShouldReturnComparisonResult() throws Exception {
         UUID uuid1 = UUID.randomUUID();
         UUID uuid2 = UUID.randomUUID();

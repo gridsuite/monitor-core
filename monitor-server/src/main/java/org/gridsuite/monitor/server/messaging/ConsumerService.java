@@ -93,6 +93,11 @@ public class ConsumerService {
         return this::handleRunDeadLetter;
     }
 
+    @Bean
+    public Consumer<Message<ProcessRunMessage<?>>> consumePccMinRunDlq() {
+        return this::handleRunDeadLetter;
+    }
+
     private void handleRunDeadLetter(Message<ProcessRunMessage<?>> message) {
         ProcessRunMessage<?> runMessage = message.getPayload();
         String exceptionMessage = message.getHeaders().get(HEADER_EXCEPTION_MESSAGE, String.class);

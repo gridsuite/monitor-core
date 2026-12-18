@@ -71,29 +71,33 @@ class ConsumerServiceTest {
     @Test
     void consumeCaseImportedMessageWhenCaseOriginMatches() {
         UUID caseUuid = UUID.randomUUID();
+        String caseName = "case1";
         String caseOrigin = "default";
 
         Message<UUID> message = MessageBuilder.withPayload(caseUuid)
+                .setHeader("caseName", caseName)
                 .setHeader("caseOrigin", caseOrigin)
                 .build();
 
         consumerService.consumeCaseImported().accept(message);
 
-        verify(automaticProcessExecutionService).executeAutomaticProcesses(caseUuid);
+        verify(automaticProcessExecutionService).executeAutomaticProcesses(caseUuid, caseName);
     }
 
     @Test
     void consumeCaseImportedMessageWhenCaseOriginDoesNotMatch() {
         UUID caseUuid = UUID.randomUUID();
+        String caseName = "case1";
         String caseOrigin = "other-origin";
 
         Message<UUID> message = MessageBuilder.withPayload(caseUuid)
+                .setHeader("caseName", caseName)
                 .setHeader("caseOrigin", caseOrigin)
                 .build();
 
         consumerService.consumeCaseImported().accept(message);
 
-        verify(automaticProcessExecutionService, never()).executeAutomaticProcesses(caseUuid);
+        verify(automaticProcessExecutionService, never()).executeAutomaticProcesses(caseUuid, caseName);
     }
 
     @ParameterizedTest

@@ -78,6 +78,7 @@ class ProcessExecutionServiceTest {
 
     private SecurityAnalysisConfig securityAnalysisConfig;
     private UUID caseUuid;
+    private String caseName;
     private UUID executionId;
     private UUID reportId;
     private String debugFileLocation;
@@ -101,10 +102,10 @@ class ProcessExecutionServiceTest {
     void executeProcessCreateExecutionAndSendNotifications() {
         doReturn(Optional.of(new ProcessCreationResult(debugFileLocation, securityAnalysisConfig)))
             .when(processExecutionTxService).createExecution(
-                eq(caseUuid), eq(userId), any(UUID.class), any(UUID.class), any(UUID.class), anyBoolean(), eq(ProcessExecutionTriggerType.MANUAL)
+                eq(caseUuid), eq(caseName), eq(userId), any(UUID.class), any(UUID.class), any(UUID.class), anyBoolean(), eq(ProcessExecutionTriggerType.MANUAL)
             );
 
-        Optional<UUID> result = processExecutionService.executeProcess(caseUuid, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
+        Optional<UUID> result = processExecutionService.executeProcess(caseUuid, caseName, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
 
         assertThat(result).isNotEmpty();
         verify(workerNotificationService).sendProcessRunMessage(

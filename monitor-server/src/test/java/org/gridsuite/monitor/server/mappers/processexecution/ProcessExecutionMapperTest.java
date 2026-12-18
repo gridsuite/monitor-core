@@ -29,6 +29,7 @@ class ProcessExecutionMapperTest {
                 .id(UUID.randomUUID())
                 .type("test")
                 .caseUuid(UUID.randomUUID())
+                .caseName("case")
                 .processConfigId(UUID.randomUUID())
                 .status(ProcessStatus.RUNNING)
                 .triggerType(ProcessExecutionTriggerType.MANUAL)

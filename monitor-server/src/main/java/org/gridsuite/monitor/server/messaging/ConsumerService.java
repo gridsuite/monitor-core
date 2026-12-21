@@ -19,6 +19,7 @@ import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionSe
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
@@ -46,17 +47,36 @@ public class ConsumerService {
     private final ProcessExecutionService processExecutionService;
     private final AutomaticProcessExecutionService automaticProcessExecutionService;
     private final ObjectMapper objectMapper;
+    private final String configuredCaseOrigin;
 
     @Autowired
-    public ConsumerService(ProcessExecutionService processExecutionService, AutomaticProcessExecutionService automaticProcessExecutionService, ObjectMapper objectMapper) {
+    public ConsumerService(
+            ProcessExecutionService processExecutionService,
+            AutomaticProcessExecutionService automaticProcessExecutionService,
+            ObjectMapper objectMapper,
+            @Value("${monitor.automatic-execution.case-origin:}") String configuredCaseOrigin) {
         this.processExecutionService = processExecutionService;
         this.automaticProcessExecutionService = automaticProcessExecutionService;
         this.objectMapper = objectMapper;
+        this.configuredCaseOrigin = configuredCaseOrigin;
     }
 
     @Bean
-    public Consumer<String> consumeAutomaticExecution() {
-        return payload -> automaticProcessExecutionService.executeAutomaticProcesses(UUID.fromString(payload));
+    public Consumer<Message<UUID>> consumeCaseImported() {
+        return message -> {
+            UUID caseUuid = message.getPayload();
+            String caseName = message.getHeaders().get("caseName", String.class);
+            String caseOrigin = message.getHeaders().get("caseOrigin", String.class);
+
+            LOGGER.debug("Received case imported: uuid={}, origin={}", caseUuid, caseOrigin);
+
+            if (configuredCaseOrigin != null && configuredCaseOrigin.equals(caseOrigin)) {
+                LOGGER.info("Case origin matches configuration ({}), executing automatic processes for case {}", configuredCaseOrigin, caseUuid);
+                automaticProcessExecutionService.executeAutomaticProcesses(caseUuid, caseName);
+            } else {
+                LOGGER.debug("Case origin '{}' does not match configured origin '{}', skipping automatic execution", caseOrigin, configuredCaseOrigin);
+            }
+        };
     }
 
     @Bean

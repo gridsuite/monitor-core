@@ -61,6 +61,7 @@ public class ProcessExecutionTxService {
     @Transactional
     public Optional<ProcessCreationResult> createExecution(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         UUID executionId,
@@ -80,6 +81,7 @@ public class ProcessExecutionTxService {
                 .id(executionId)
                 .type(persistedProcessConfig.processConfig().processType().name())
                 .caseUuid(caseUuid)
+                .caseName(caseName)
                 .processConfigId(persistedProcessConfig.id())
                 .status(ProcessStatus.SCHEDULED)
                 .triggerType(triggerType)
@@ -152,9 +154,7 @@ public class ProcessExecutionTxService {
     }
 
     private void markExecutionFailed(ProcessExecutionEntity execution, String failureMessage) {
-        if (execution.getStatus() == ProcessStatus.COMPLETED
-                || execution.getStatus() == ProcessStatus.CANCELED
-                || execution.getStatus() == ProcessStatus.FAILED) {
+        if (execution.getStatus() != null && execution.getStatus().isTerminal()) {
             // A dead-letter message must not overwrite an execution in terminal state
             // This can happen if an execution throws an exception that is then forwarded to the dead-letter queue,
             // but the execution was already marked as FAILED or CANCELED by the worker
@@ -259,6 +259,19 @@ public class ProcessExecutionTxService {
         processExecutionRepository.delete(entity);
 
         return Optional.of(infos);
+    }
+
+    @Transactional
+    public List<ProcessDeletionInfos> deleteExpiredExecutions(Instant deleteBeforeDate) {
+        List<ProcessExecutionEntity> expiredExecutions =
+            processExecutionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBeforeDate).stream()
+                .filter(execution -> execution.getStatus() != null && execution.getStatus().isTerminal())
+                .toList();
+        List<ProcessDeletionInfos> infos = expiredExecutions.stream()
+            .map(ProcessDeletionInfos::fromProcessExecutionEntity)
+            .toList();
+        processExecutionRepository.deleteAll(expiredExecutions);
+        return infos;
     }
 
     @Transactional

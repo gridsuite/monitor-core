@@ -37,6 +37,9 @@ public class ProcessExecutionEntity {
     private UUID caseUuid;
 
     @Column
+    private String caseName;
+
+    @Column
     private UUID processConfigId;
 
     @Column

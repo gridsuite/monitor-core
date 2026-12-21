@@ -60,10 +60,11 @@ public class ProcessExecutionController {
     @PreAuthorize("@authorizationService.canRead(#caseUuid) and @authorizationService.canRead(#processConfigUuid)")
     public ResponseEntity<UUID> executeProcess(
             @Parameter(description = "Case uuid") @RequestParam(name = "caseUuid") UUID caseUuid,
+            @Parameter(description = "Case name") @RequestParam(name = "caseName") String caseName,
             @Parameter(description = "Process config uuid") @RequestParam(name = "processConfigUuid") UUID processConfigUuid,
             @RequestParam(required = false, defaultValue = "false") boolean isDebug) {
         Optional<UUID> executionId = processExecutionService.executeProcess(
-            caseUuid, SecurityContextHolder.getContext().getAuthentication().getName(), processConfigUuid, isDebug, ProcessExecutionTriggerType.MANUAL
+            caseUuid, caseName, SecurityContextHolder.getContext().getAuthentication().getName(), processConfigUuid, isDebug, ProcessExecutionTriggerType.MANUAL
         );
         return executionId.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -253,7 +254,7 @@ public class ProcessExecutionController {
         if (status == null) {
             return ResponseEntity.notFound().build();
         }
-        if (status != ProcessStatus.COMPLETED && status != ProcessStatus.FAILED && status != ProcessStatus.CANCELED) {
+        if (!status.isTerminal()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
 

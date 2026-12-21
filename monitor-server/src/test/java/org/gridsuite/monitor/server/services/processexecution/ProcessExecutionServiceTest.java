@@ -78,6 +78,7 @@ class ProcessExecutionServiceTest {
 
     private SecurityAnalysisConfig securityAnalysisConfig;
     private UUID caseUuid;
+    private String caseName;
     private UUID executionId;
     private UUID reportId;
     private String debugFileLocation;
@@ -101,10 +102,10 @@ class ProcessExecutionServiceTest {
     void executeProcessCreateExecutionAndSendNotifications() {
         doReturn(Optional.of(new ProcessCreationResult(debugFileLocation, securityAnalysisConfig)))
             .when(processExecutionTxService).createExecution(
-                eq(caseUuid), eq(userId), any(UUID.class), any(UUID.class), any(UUID.class), anyBoolean(), eq(ProcessExecutionTriggerType.MANUAL)
+                eq(caseUuid), eq(caseName), eq(userId), any(UUID.class), any(UUID.class), any(UUID.class), anyBoolean(), eq(ProcessExecutionTriggerType.MANUAL)
             );
 
-        Optional<UUID> result = processExecutionService.executeProcess(caseUuid, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
+        Optional<UUID> result = processExecutionService.executeProcess(caseUuid, caseName, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
 
         assertThat(result).isNotEmpty();
         verify(workerNotificationService).sendProcessRunMessage(
@@ -378,14 +379,63 @@ class ProcessExecutionServiceTest {
                     List.of(new ResultInfos(resultId1, ResultType.SECURITY_ANALYSIS), new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)),
                     debugFileLocation)));
 
-        doNothing().when(reportRestClient).deleteReport(reportId);
-        doNothing().when(resultService).deleteResult(any(ResultInfos.class));
-
         Optional<UUID> deletedExecutionId = processExecutionService.deleteExecution(executionId);
         assertThat(deletedExecutionId).contains(executionId);
 
-        verify(reportRestClient).deleteReport(reportId);
-        verify(resultService, times(2)).deleteResult(any(ResultInfos.class));
+        verify(reportRestClient).deleteReports(List.of(reportId));
+        verify(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(resultId1, resultId2));
+    }
+
+    @Test
+    void purgeExpiredExecutionsShouldCleanResourcesInBulk() {
+        Instant date = Instant.now();
+        UUID sa1 = UUID.randomUUID();
+        UUID sa2 = UUID.randomUUID();
+        UUID lf = UUID.randomUUID();
+        UUID report1 = UUID.randomUUID();
+        UUID report2 = UUID.randomUUID();
+        when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
+            new ProcessDeletionInfos(report1, List.of(new ResultInfos(sa1, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1"),
+            new ProcessDeletionInfos(report2, List.of(new ResultInfos(sa2, ResultType.SECURITY_ANALYSIS)), null),
+            new ProcessDeletionInfos(null, List.of(), null)));
+
+        int purged = processExecutionService.purgeExpiredExecutions(date);
+
+        assertThat(purged).isEqualTo(3);
+        verify(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa1, sa2));
+        verify(resultService).deleteResults(ResultType.LOADFLOW, List.of(lf));
+        verify(reportRestClient).deleteReports(List.of(report1, report2));
+        verify(s3RestClient).deleteDirectories(List.of("debug1"));
+    }
+
+    @Test
+    void purgeExpiredExecutionsShouldContinueDeletingWhenARemoteDeletionFails() {
+        Instant date = Instant.now();
+        UUID sa = UUID.randomUUID();
+        UUID lf = UUID.randomUUID();
+        UUID report = UUID.randomUUID();
+        when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
+            new ProcessDeletionInfos(report, List.of(new ResultInfos(sa, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1")));
+        doThrow(new RuntimeException("sa failure")).when(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa));
+        doThrow(new RuntimeException("report failure")).when(reportRestClient).deleteReports(List.of(report));
+
+        int purged = processExecutionService.purgeExpiredExecutions(date);
+
+        assertThat(purged).isEqualTo(1);
+        verify(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa));
+        verify(resultService).deleteResults(ResultType.LOADFLOW, List.of(lf));
+        verify(reportRestClient).deleteReports(List.of(report));
+        verify(s3RestClient).deleteDirectories(List.of("debug1"));
+    }
+
+    @Test
+    void purgeExpiredExecutionsShouldNotCallClientsWhenNothingToPurge() {
+        Instant date = Instant.now();
+        when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of());
+
+        assertThat(processExecutionService.purgeExpiredExecutions(date)).isZero();
+
+        verifyNoInteractions(resultService, reportRestClient, s3RestClient);
     }
 
     @Test

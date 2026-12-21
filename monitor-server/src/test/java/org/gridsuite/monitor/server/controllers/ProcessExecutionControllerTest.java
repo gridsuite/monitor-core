@@ -319,12 +319,12 @@ class ProcessExecutionControllerTest {
     @Test
     void getAutomaticProcessExecutions() throws Exception {
         ProcessExecution processExecution1 = new ProcessExecution(
-            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.COMPLETED,
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case1", UUID.randomUUID(), ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.AUTO, "env1", Instant.now().minusSeconds(80), Instant.now().minusSeconds(60),
             Instant.now().minusSeconds(30), UUID.randomUUID(), "Automatic", "Automatic", false, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
-            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.FAILED,
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case2", UUID.randomUUID(), ProcessStatus.FAILED,
             ProcessExecutionTriggerType.AUTO, "env2", Instant.now().minusSeconds(70), Instant.now().minusSeconds(50), null,
             UUID.randomUUID(), "Automatic", "Automatic", false, false
         );

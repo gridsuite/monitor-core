@@ -265,8 +265,7 @@ public class ProcessExecutionController {
         @Parameter(description = "Parent folder uuid") @RequestParam(name = "parentFolderId") UUID parentFolderId,
         @Parameter(description = "Study name") @RequestParam(name = "studyName") String studyName) {
         Optional<UUID> studyUuid = processExecutionService.createContingencyStudy(
-            executionId, parentFolderId, studyName, SecurityContextHolder.getContext().getAuthentication().getName()
-        );
+            executionId, parentFolderId, studyName);
         return studyUuid.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

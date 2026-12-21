@@ -493,7 +493,7 @@ class ProcessExecutionControllerTest {
         UUID executionId = UUID.randomUUID();
         UUID parentFolderId = UUID.randomUUID();
         UUID studyId = UUID.randomUUID();
-        when(processExecutionService.createContingencyStudy(executionId, parentFolderId, "study", "user1"))
+        when(processExecutionService.createContingencyStudy(executionId, parentFolderId, "study"))
             .thenReturn(Optional.of(studyId));
 
         mockMvc.perform(post("/v1/executions/{executionId}/contingency-study-requests", executionId)
@@ -502,13 +502,13 @@ class ProcessExecutionControllerTest {
             .andExpect(status().isOk())
             .andExpect(content().json(objectMapper.writeValueAsString(studyId.toString())));
 
-        verify(processExecutionService).createContingencyStudy(executionId, parentFolderId, "study", "user1");
+        verify(processExecutionService).createContingencyStudy(executionId, parentFolderId, "study");
     }
 
     @Test
     void createContingencyStudyReturnsNotFound() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.createContingencyStudy(eq(executionId), any(), any(), any()))
+        when(processExecutionService.createContingencyStudy(eq(executionId), any(), any()))
             .thenReturn(Optional.empty());
 
         mockMvc.perform(post("/v1/executions/{executionId}/contingency-study-requests", executionId)

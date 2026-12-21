@@ -322,7 +322,7 @@ public class ProcessExecutionService {
         };
     }
 
-    public Optional<UUID> createContingencyStudy(UUID executionId, UUID parentFolderId, String studyName, String userId) {
+    public Optional<UUID> createContingencyStudy(UUID executionId, UUID parentFolderId, String studyName) {
         Optional<ProcessExecution> processExecution = processExecutionTxService.getExecution(executionId);
         if (processExecution.isPresent()) {
             UUID caseUuid = processExecution.get().caseUuid();

@@ -580,7 +580,7 @@ class ProcessExecutionServiceTest {
         when(exploreRestClient.createStudy("study", caseUuid, securityAnalysisConfig.loadflowParametersUuid(), parentFolderId,
             securityAnalysisConfig.modifications())).thenReturn(studyId);
 
-        assertThat(processExecutionService.createContingencyStudy(executionId, parentFolderId, "study", userId)).contains(studyId);
+        assertThat(processExecutionService.createContingencyStudy(executionId, parentFolderId, "study")).contains(studyId);
 
         verify(exploreRestClient).createStudy("study", caseUuid, securityAnalysisConfig.loadflowParametersUuid(), parentFolderId,
             securityAnalysisConfig.modifications());
@@ -590,7 +590,7 @@ class ProcessExecutionServiceTest {
     void createContingencyStudyReturnsEmptyWhenExecutionIsMissing() {
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.empty());
 
-        assertThat(processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study", userId)).isEmpty();
+        assertThat(processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study")).isEmpty();
 
         verify(processExecutionTxService, never()).getProcessConfig(any());
         verifyNoInteractions(exploreRestClient);
@@ -602,7 +602,7 @@ class ProcessExecutionServiceTest {
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(execution));
         when(processExecutionTxService.getProcessConfig(execution.processConfigId())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study", userId))
+        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study"))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Process config not found for the execution");
     }
@@ -617,7 +617,7 @@ class ProcessExecutionServiceTest {
         when(processExecutionTxService.getProcessConfig(processConfigId))
             .thenReturn(Optional.of(new PersistedProcessConfig(processConfigId, processConfig)));
 
-        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study", userId))
+        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study"))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Process config type must be : " + ProcessType.SECURITY_ANALYSIS);
         verifyNoInteractions(exploreRestClient);

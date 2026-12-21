@@ -47,7 +47,7 @@
         <maven.jib.version>3.5.1</maven.jib.version>
         <jib.from.image>powsybl/java:4.0.0</jib.from.image>
         <gridsuite-dependencies.version>52.1.0-SNAPSHOT</gridsuite-dependencies.version>
-        <gridsuite-network-modification.version>2.12.0-SNAPSHOT</gridsuite-network-modification.version>
+        <gridsuite-network-modification.version>2.15.0-SNAPSHOT</gridsuite-network-modification.version>
         <gridsuite-filter.version>2.2.0-SNAPSHOT</gridsuite-filter.version>
         <gridsuite-actions.version>0.12.0-SNAPSHOT</gridsuite-actions.version>
         <sonar.organization>gridsuite</sonar.organization>

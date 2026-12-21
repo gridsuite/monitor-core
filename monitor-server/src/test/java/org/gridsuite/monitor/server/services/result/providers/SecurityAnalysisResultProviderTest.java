@@ -74,4 +74,14 @@ class SecurityAnalysisResultProviderTest {
         verify(securityAnalysisRestClient).exportResult(id, queryParams, "");
         verifyNoMoreInteractions(securityAnalysisRestClient);
     }
+
+    @Test
+    void deleteResultsShouldDelegateToSecurityAnalysisRestClient() {
+        java.util.List<UUID> ids = java.util.List.of(UUID.randomUUID(), UUID.randomUUID());
+
+        provider.deleteResults(ids);
+
+        verify(securityAnalysisRestClient).deleteResults(ids);
+        verifyNoMoreInteractions(securityAnalysisRestClient);
+    }
 }

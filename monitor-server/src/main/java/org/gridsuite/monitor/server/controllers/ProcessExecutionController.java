@@ -60,10 +60,11 @@ public class ProcessExecutionController {
     @PreAuthorize("@authorizationService.canRead(#caseUuid) and @authorizationService.canRead(#processConfigUuid)")
     public ResponseEntity<UUID> executeProcess(
             @Parameter(description = "Case uuid") @RequestParam(name = "caseUuid") UUID caseUuid,
+            @Parameter(description = "Case name") @RequestParam(name = "caseName") String caseName,
             @Parameter(description = "Process config uuid") @RequestParam(name = "processConfigUuid") UUID processConfigUuid,
             @RequestParam(required = false, defaultValue = "false") boolean isDebug) {
         Optional<UUID> executionId = processExecutionService.executeProcess(
-            caseUuid, SecurityContextHolder.getContext().getAuthentication().getName(), processConfigUuid, isDebug, ProcessExecutionTriggerType.MANUAL
+            caseUuid, caseName, SecurityContextHolder.getContext().getAuthentication().getName(), processConfigUuid, isDebug, ProcessExecutionTriggerType.MANUAL
         );
         return executionId.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -192,6 +193,19 @@ public class ProcessExecutionController {
         return execution.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    @PutMapping(value = "/executions/{executionId}/retained")
+    @Operation(summary = "Update whether an execution is retained")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Execution retention was updated"),
+        @ApiResponse(responseCode = "404", description = "execution id was not found")})
+    @PreAuthorize("true")
+    public ResponseEntity<Void> updateExecutionRetained(
+            @Parameter(description = "Execution UUID") @PathVariable UUID executionId,
+            @RequestBody String retained) {
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, Boolean.parseBoolean(retained));
+        return updatedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
+    }
+
     @GetMapping("/executions/{executionId}/step-infos")
     @Operation(summary = "Get execution steps statuses")
     @ApiResponses(value = {
@@ -228,12 +242,14 @@ public class ProcessExecutionController {
     @PreAuthorize("true")
     public ResponseEntity<Void> deleteExecution(@PathVariable UUID executionId) {
         ProcessStatus status = processExecutionService.getExecutionStatus(executionId).orElse(null);
+
         if (status == null) {
             return ResponseEntity.notFound().build();
         }
-        if (status != ProcessStatus.COMPLETED && status != ProcessStatus.FAILED && status != ProcessStatus.CANCELED) {
+        if (!status.isTerminal()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
+
         Optional<UUID> deletedExecutionId = processExecutionService.deleteExecution(executionId);
         return deletedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }

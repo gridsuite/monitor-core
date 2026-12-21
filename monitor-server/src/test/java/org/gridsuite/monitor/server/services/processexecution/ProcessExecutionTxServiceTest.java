@@ -20,6 +20,8 @@ import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionStepEntity;
+import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionMapper;
 import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionStepMapper;
 import org.gridsuite.monitor.server.repositories.ProcessExecutionRepository;
@@ -43,6 +45,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -71,6 +74,7 @@ class ProcessExecutionTxServiceTest {
 
     private SecurityAnalysisConfig securityAnalysisConfig;
     private UUID caseUuid;
+    private String caseName;
     private UUID executionId;
     private UUID reportId;
     private String debugFileLocation;
@@ -79,6 +83,7 @@ class ProcessExecutionTxServiceTest {
     @BeforeEach
     void setUp() {
         caseUuid = UUID.randomUUID();
+        caseName = "case";
         executionId = UUID.randomUUID();
         reportId = UUID.randomUUID();
         debugFileLocation = "debug/file/location";
@@ -96,7 +101,7 @@ class ProcessExecutionTxServiceTest {
         when(processConfigService.getProcessConfig(any(UUID.class))).thenReturn(Optional.of(new PersistedProcessConfig(UUID.randomUUID(), securityAnalysisConfig)));
 
         Optional<ProcessCreationResult> result = processExecutionTxService.createExecution(
-            caseUuid, userId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), true, ProcessExecutionTriggerType.AUTO
+            caseUuid, caseName, userId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), true, ProcessExecutionTriggerType.AUTO
         );
 
         assertThat(result).isNotEmpty();
@@ -105,6 +110,7 @@ class ProcessExecutionTxServiceTest {
                         execution.getId() != null &&
                         ProcessType.SECURITY_ANALYSIS.name().equals(execution.getType()) &&
                         caseUuid.equals(execution.getCaseUuid()) &&
+                        caseName.equals(execution.getCaseName()) &&
                         userId.equals(execution.getUserId()) &&
                         ProcessExecutionTriggerType.AUTO.equals(execution.getTriggerType()) &&
                         ProcessStatus.SCHEDULED.equals(execution.getStatus()) &&
@@ -771,6 +777,7 @@ class ProcessExecutionTxServiceTest {
     void getProcessExecutions() {
         UUID execution1Uuid = UUID.randomUUID();
         UUID case1Uuid = UUID.randomUUID();
+        String case1Name = "case1";
         UUID config1Uuid = UUID.randomUUID();
         UUID report1Uuid = UUID.randomUUID();
         Instant scheduledAt1 = Instant.now().minusSeconds(60);
@@ -780,6 +787,7 @@ class ProcessExecutionTxServiceTest {
             .id(execution1Uuid)
             .type(ProcessType.SECURITY_ANALYSIS.name())
             .caseUuid(case1Uuid)
+            .caseName(case1Name)
             .processConfigId(config1Uuid)
             .status(ProcessStatus.COMPLETED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -793,6 +801,7 @@ class ProcessExecutionTxServiceTest {
 
         UUID execution2Uuid = UUID.randomUUID();
         UUID case2Uuid = UUID.randomUUID();
+        String case2Name = "case2";
         UUID config2Uuid = UUID.randomUUID();
         UUID report2Uuid = UUID.randomUUID();
         Instant scheduledAt2 = Instant.now().minusSeconds(90);
@@ -801,6 +810,7 @@ class ProcessExecutionTxServiceTest {
             .id(execution2Uuid)
             .type(ProcessType.LOADFLOW.name())
             .caseUuid(case2Uuid)
+            .caseName(case2Name)
             .processConfigId(config2Uuid)
             .status(ProcessStatus.RUNNING)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -816,12 +826,12 @@ class ProcessExecutionTxServiceTest {
         List<ProcessExecution> result = processExecutionTxService.getProcessExecutions();
 
         ProcessExecution processExecution1 = new ProcessExecution(
-            execution1Uuid, ProcessType.SECURITY_ANALYSIS.name(), case1Uuid, config1Uuid, ProcessStatus.COMPLETED,
-            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt1, startedAt1, completedAt1, report1Uuid, "user1", null
+            execution1Uuid, ProcessType.SECURITY_ANALYSIS.name(), case1Uuid, case1Name, config1Uuid, ProcessStatus.COMPLETED,
+            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt1, startedAt1, completedAt1, report1Uuid, "user1", null, false, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
-            execution2Uuid, ProcessType.LOADFLOW.name(), case2Uuid, config2Uuid, ProcessStatus.RUNNING,
-            ProcessExecutionTriggerType.MANUAL, "env2", scheduledAt2, startedAt2, null, report2Uuid, "user2", null
+            execution2Uuid, ProcessType.LOADFLOW.name(), case2Uuid, case2Name, config2Uuid, ProcessStatus.RUNNING,
+            ProcessExecutionTriggerType.MANUAL, "env2", scheduledAt2, startedAt2, null, report2Uuid, "user2", null, false, false
         );
 
         assertThat(result).hasSize(2).containsExactly(processExecution2, processExecution1);
@@ -840,6 +850,7 @@ class ProcessExecutionTxServiceTest {
             .id(executionUuid)
             .type(ProcessType.SECURITY_ANALYSIS.name())
             .caseUuid(caseUuid)
+            .caseName(caseName)
             .processConfigId(configUuid)
             .status(ProcessStatus.COMPLETED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -851,8 +862,8 @@ class ProcessExecutionTxServiceTest {
             .userId("user1")
             .build();
         ProcessExecution processExecution = new ProcessExecution(
-            executionUuid, ProcessType.SECURITY_ANALYSIS.name(), caseUuid, configUuid, ProcessStatus.COMPLETED,
-            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt, startedAt, completedAt, reportUuid, "user1", null
+            executionUuid, ProcessType.SECURITY_ANALYSIS.name(), caseUuid, caseName, configUuid, ProcessStatus.COMPLETED,
+            ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt, startedAt, completedAt, reportUuid, "user1", null, false, false
         );
 
         when(executionRepository.findById(executionUuid)).thenReturn(Optional.of(processExecutionEntity));
@@ -873,6 +884,38 @@ class ProcessExecutionTxServiceTest {
 
         assertThat(result).isEmpty();
         verify(executionRepository).findById(executionUuid);
+    }
+
+    @Test
+    void updateExecutionRetainedShouldUpdateAndReturnExecution() {
+        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+            .id(executionId)
+            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .caseUuid(caseUuid)
+            .processConfigId(UUID.randomUUID())
+            .status(ProcessStatus.COMPLETED)
+            .triggerType(ProcessExecutionTriggerType.MANUAL)
+            .userId(userId)
+            .retained(false)
+            .build();
+        when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+        when(executionRepository.save(execution)).thenReturn(execution);
+
+        Optional<ProcessExecution> result = processExecutionTxService.updateExecutionRetained(executionId, true);
+
+        assertThat(result).isPresent().get().extracting(ProcessExecution::retained).isEqualTo(true);
+        assertThat(execution.isRetained()).isTrue();
+        verify(executionRepository).save(execution);
+    }
+
+    @Test
+    void updateExecutionRetainedShouldReturnEmptyWhenExecutionNotFound() {
+        when(executionRepository.findById(executionId)).thenReturn(Optional.empty());
+
+        Optional<ProcessExecution> result = processExecutionTxService.updateExecutionRetained(executionId, true);
+
+        assertThat(result).isEmpty();
+        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -958,6 +1001,25 @@ class ProcessExecutionTxServiceTest {
 
         verify(executionRepository).findById(executionId);
         verify(executionRepository).delete(execution);
+    }
+
+    @Test
+    void deleteRetainedExecutionShouldThrowBusinessException() {
+        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+            .id(executionId)
+            .reportId(reportId)
+            .retained(true)
+            .build();
+
+        when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+
+        assertThatThrownBy(() -> processExecutionTxService.deleteExecution(executionId))
+            .isInstanceOf(MonitorServerException.class)
+            .extracting(exception -> ((MonitorServerException) exception).getErrorCode())
+            .isEqualTo(MonitorServerBusinessErrorCode.EXECUTION_RETAINED);
+
+        verify(executionRepository).findById(executionId);
+        verify(executionRepository, never()).delete(any(ProcessExecutionEntity.class));
     }
 
     @Test
@@ -1053,5 +1115,46 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getSteps()).isEmpty();
         verify(executionRepository).findById(executionId);
         verify(executionRepository).save(execution);
+    }
+
+    @Test
+    void deleteExpiredExecutionsShouldDeleteTerminalStatusOnlyAndReturnInfos() {
+        Instant deleteBefore = Instant.now();
+        UUID resultId = UUID.randomUUID();
+        ProcessExecutionEntity executionWithTerminalStatus = ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .reportId(reportId)
+            .debugFileLocation("debug/file")
+            .steps(new ArrayList<>(List.of(
+                ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
+                    .resultId(resultId).resultType(ResultType.SECURITY_ANALYSIS).build())))
+            .status(ProcessStatus.COMPLETED)
+            .build();
+        ProcessExecutionEntity executionWithOtherStatus = ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .reportId(UUID.randomUUID())
+            .debugFileLocation("debug/file2")
+            .steps(new ArrayList<>(List.of(
+                ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
+                    .resultId(resultId).resultType(ResultType.LOADFLOW).build())))
+            .status(ProcessStatus.RUNNING)
+            .build();
+        List<ProcessExecutionEntity> expired = List.of(executionWithTerminalStatus, executionWithOtherStatus);
+        when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(expired);
+
+        List<ProcessDeletionInfos> result = processExecutionTxService.deleteExpiredExecutions(deleteBefore);
+
+        assertThat(result).containsExactly(new ProcessDeletionInfos(reportId,
+            List.of(new ResultInfos(resultId, ResultType.SECURITY_ANALYSIS)), "debug/file"));
+        verify(executionRepository).deleteAll(List.of(executionWithTerminalStatus));
+    }
+
+    @Test
+    void deleteExpiredExecutionsShouldReturnEmptyWhenNoneExpired() {
+        Instant deleteBefore = Instant.now();
+        when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(List.of());
+
+        assertThat(processExecutionTxService.deleteExpiredExecutions(deleteBefore)).isEmpty();
+        verify(executionRepository).deleteAll(List.of());
     }
 }

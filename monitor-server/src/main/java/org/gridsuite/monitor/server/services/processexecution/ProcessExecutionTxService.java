@@ -16,6 +16,8 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionStepEntity;
+import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionMapper;
 import org.gridsuite.monitor.server.mappers.processexecution.ProcessExecutionStepMapper;
 import org.gridsuite.monitor.server.repositories.ProcessExecutionRepository;
@@ -59,6 +61,7 @@ public class ProcessExecutionTxService {
     @Transactional
     public Optional<ProcessCreationResult> createExecution(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         UUID executionId,
@@ -78,6 +81,7 @@ public class ProcessExecutionTxService {
                 .id(executionId)
                 .type(persistedProcessConfig.processConfig().processType().name())
                 .caseUuid(caseUuid)
+                .caseName(caseName)
                 .processConfigId(persistedProcessConfig.id())
                 .status(ProcessStatus.SCHEDULED)
                 .triggerType(triggerType)
@@ -135,9 +139,7 @@ public class ProcessExecutionTxService {
             }
             execution.setStatus(status);
             processExecutionRepository.save(execution);
-        }, () -> {
-            LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
-        });
+        }, () -> LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId));
     }
 
     private boolean isStatusUpdateAllowed(ProcessExecutionEntity execution, ProcessStatus requested) {
@@ -152,9 +154,7 @@ public class ProcessExecutionTxService {
     }
 
     private void markExecutionFailed(ProcessExecutionEntity execution, String failureMessage) {
-        if (execution.getStatus() == ProcessStatus.COMPLETED
-                || execution.getStatus() == ProcessStatus.CANCELED
-                || execution.getStatus() == ProcessStatus.FAILED) {
+        if (execution.getStatus() != null && execution.getStatus().isTerminal()) {
             // A dead-letter message must not overwrite an execution in terminal state
             // This can happen if an execution throws an exception that is then forwarded to the dead-letter queue,
             // but the execution was already marked as FAILED or CANCELED by the worker
@@ -227,6 +227,14 @@ public class ProcessExecutionTxService {
             .map(processExecutionMapper::toDto);
     }
 
+    @Transactional
+    public Optional<ProcessExecution> updateExecutionRetained(UUID executionId, boolean retained) {
+        return processExecutionRepository.findById(executionId).map(execution -> {
+            execution.setRetained(retained);
+            return processExecutionMapper.toDto(processExecutionRepository.save(execution));
+        });
+    }
+
     public Optional<List<ProcessExecutionStep>> getStepsInfos(UUID executionId) {
         return processExecutionRepository.findById(executionId)
             .map(execution -> Optional.ofNullable(execution.getSteps()).orElse(List.of()).stream()
@@ -243,11 +251,27 @@ public class ProcessExecutionTxService {
         }
 
         ProcessExecutionEntity entity = opt.get();
+        if (entity.isRetained()) {
+            throw new MonitorServerException(MonitorServerBusinessErrorCode.EXECUTION_RETAINED, "This execution is protected from deletion.");
+        }
         ProcessDeletionInfos infos = ProcessDeletionInfos.fromProcessExecutionEntity(entity);
 
         processExecutionRepository.delete(entity);
 
         return Optional.of(infos);
+    }
+
+    @Transactional
+    public List<ProcessDeletionInfos> deleteExpiredExecutions(Instant deleteBeforeDate) {
+        List<ProcessExecutionEntity> expiredExecutions =
+            processExecutionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBeforeDate).stream()
+                .filter(execution -> execution.getStatus() != null && execution.getStatus().isTerminal())
+                .toList();
+        List<ProcessDeletionInfos> infos = expiredExecutions.stream()
+            .map(ProcessDeletionInfos::fromProcessExecutionEntity)
+            .toList();
+        processExecutionRepository.deleteAll(expiredExecutions);
+        return infos;
     }
 
     @Transactional

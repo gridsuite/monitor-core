@@ -57,4 +57,14 @@ class LoadflowResultProviderTest {
         verify(loadflowRestClient).deleteResult(id);
         verifyNoMoreInteractions(loadflowRestClient);
     }
+
+    @Test
+    void deleteResultsShouldDelegateToLoadflowRestClient() {
+        java.util.List<UUID> ids = java.util.List.of(UUID.randomUUID(), UUID.randomUUID());
+
+        provider.deleteResults(ids);
+
+        verify(loadflowRestClient).deleteResults(ids);
+        verifyNoMoreInteractions(loadflowRestClient);
+    }
 }

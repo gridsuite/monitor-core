@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -49,5 +50,9 @@ public class ResultService {
 
     public void deleteResult(ResultInfos resultInfos) {
         getProvider(resultInfos.resultType()).deleteResult(resultInfos.resultUUID());
+    }
+
+    public void deleteResults(ResultType resultType, List<UUID> resultIds) {
+        getProvider(resultType).deleteResults(resultIds);
     }
 }

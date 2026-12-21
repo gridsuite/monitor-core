@@ -37,6 +37,9 @@ public class ProcessExecutionEntity {
     private UUID caseUuid;
 
     @Column
+    private String caseName;
+
+    @Column
     private UUID processConfigId;
 
     @Column
@@ -70,6 +73,9 @@ public class ProcessExecutionEntity {
 
     @Column
     private String debugFileLocation;
+
+    @Column
+    private boolean retained;
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "execution_id", foreignKey = @ForeignKey(name = "processExecutionStep_processExecution_fk"))

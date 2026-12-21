@@ -26,6 +26,8 @@ public record ProcessExecution(
     @NotNull
     UUID caseUuid,
     @NotNull
+    String caseName,
+    @NotNull
     UUID processConfigId,
     @NotNull
     ProcessStatus status,
@@ -39,13 +41,16 @@ public record ProcessExecution(
     UUID reportId,
     @NotNull
     String userId,
-    String userIdentity
+    String userIdentity,
+    boolean isDebug,
+    boolean retained
 ) {
     public ProcessExecution withUserIdentity(String userIdentity) {
         return new ProcessExecution(
                 id,
                 type,
                 caseUuid,
+                caseName,
                 processConfigId,
                 status,
                 triggerType,
@@ -55,7 +60,9 @@ public record ProcessExecution(
                 completedAt,
                 reportId,
                 userId,
-                userIdentity
+                userIdentity,
+                isDebug,
+                retained
         );
     }
 }

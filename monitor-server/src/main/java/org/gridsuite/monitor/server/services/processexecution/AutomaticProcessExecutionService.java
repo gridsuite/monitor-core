@@ -38,14 +38,14 @@ public class AutomaticProcessExecutionService {
         this.processExecutionService = processExecutionService;
     }
 
-    public void executeAutomaticProcesses(UUID caseUuid) {
+    public void executeAutomaticProcesses(UUID caseUuid, String caseName) {
         for (ProcessType processType : PROCESS_TYPES) {
             Optional<UUID> configUuid = automaticProcessConfigService.get(processType);
             if (configUuid.isEmpty()) {
                 LOGGER.warn("No automatic execution config found for process type {}", processType);
                 continue;
             }
-            processExecutionService.executeProcess(caseUuid, AUTOMATIC_USER_ID, configUuid.get(), false, ProcessExecutionTriggerType.AUTO);
+            processExecutionService.executeProcess(caseUuid, caseName, AUTOMATIC_USER_ID, configUuid.get(), false, ProcessExecutionTriggerType.AUTO);
         }
     }
 }

@@ -25,32 +25,60 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
     List<ProcessExecutionEntity> findAllByScheduledAtBeforeAndRetainedFalse(Instant date);
 
     @NativeQuery("""
-        WITH tab_completed AS (
-            SELECT *, row_number() over (PARTITION BY type ORDER BY scheduled_at DESC) AS row_num
-            FROM process_execution
-            WHERE
-                user_id='Automatic'
-                AND status='COMPLETED'
-        ),
-        tab_failed AS (
-            SELECT *, row_number() over (PARTITION BY type ORDER BY scheduled_at DESC) AS row_num
-            FROM process_execution
-            WHERE
-                user_id='Automatic'
-                AND status='FAILED'
-                AND scheduled_at > (SELECT MIN(scheduled_at)
-                                    FROM tab_completed)
-        ),
-        result AS (
+            WITH completed_ranked AS (
+                SELECT
+                    *,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY type
+                        ORDER BY scheduled_at DESC
+                    ) AS row_num
+                FROM process_execution
+                WHERE trigger_type = 'AUTO'
+                  AND status = 'COMPLETED'
+            ),
+            completed_selected AS (
+                SELECT *
+                FROM completed_ranked
+                WHERE row_num <= 3
+            ),
+            completed_threshold AS (
+                SELECT
+                    type,
+                    MIN(scheduled_at) AS oldest_scheduled_at
+                FROM completed_selected
+                GROUP BY type
+            ),
+            failed_ranked AS (
+                SELECT
+                    *,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY type
+                        ORDER BY scheduled_at DESC
+                    ) AS row_num
+                FROM process_execution
+                WHERE trigger_type = 'AUTO'
+                  AND status = 'FAILED'
+            ),
+            failed_selected AS (
+                SELECT failed_ranked.*
+                FROM failed_ranked
+                INNER JOIN completed_threshold
+                    ON completed_threshold.type = failed_ranked.type
+                WHERE failed_ranked.row_num = 1
+                  AND failed_ranked.scheduled_at > completed_threshold.oldest_scheduled_at
+            ),
+            result AS (
+                SELECT *
+                FROM completed_selected
+        
+                UNION ALL
+        
+                SELECT *
+                FROM failed_selected
+            )
             SELECT *
-            FROM tab_completed WHERE row_num <= 3
-            UNION ALL
-            SELECT *
-            FROM tab_failed WHERE row_num = 1
-        )
-        SELECT *
-        FROM result
-        ORDER BY type, scheduled_at DESC
+            FROM result
+            ORDER BY type, scheduled_at DESC
         """)
     List<ProcessExecutionEntity> findLastThreeCompletedAndLastRecentlyFailedAutomatic();
 }

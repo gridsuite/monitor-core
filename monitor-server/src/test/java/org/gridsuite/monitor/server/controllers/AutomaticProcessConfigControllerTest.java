@@ -12,6 +12,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.DisableCsrfTestConfiguration;
 import org.gridsuite.monitor.server.PropertyServerNameProvider;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
 import org.gridsuite.monitor.server.services.automaticprocessconfig.AutomaticProcessConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,24 +54,26 @@ class AutomaticProcessConfigControllerTest {
     @Test
     void updateConfigUsesUserIdHeader() throws Exception {
         UUID configUuid = UUID.randomUUID();
-        when(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.of(configUuid));
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
+        when(automaticProcessConfigService.update(request, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.of(configUuid));
 
         mockMvc.perform(put(AUTOMATIC_PROCESS_CONFIGS_PATH + "/" + ProcessType.LOADFLOW)
-                .contentType(MediaType.TEXT_PLAIN)
-                .content(configUuid.toString()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk());
 
-        verify(automaticProcessConfigService).update(configUuid, ProcessType.LOADFLOW, "admin");
+        verify(automaticProcessConfigService).update(request, ProcessType.LOADFLOW, "admin");
     }
 
     @Test
     void updateConfigReturnsNotFoundWhenProcessConfigDoesNotExist() throws Exception {
         UUID configUuid = UUID.randomUUID();
-        when(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.empty());
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
+        when(automaticProcessConfigService.update(request, ProcessType.LOADFLOW, "admin")).thenReturn(Optional.empty());
 
         mockMvc.perform(put(AUTOMATIC_PROCESS_CONFIGS_PATH + "/" + ProcessType.LOADFLOW)
-                .contentType(MediaType.TEXT_PLAIN)
-                .content(configUuid.toString()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isNotFound());
     }
 

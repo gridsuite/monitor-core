@@ -16,6 +16,7 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -150,7 +151,8 @@ class ProcessExecutionServiceTest {
             .build();
         when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, true);
+        UpdateExecutionRequest request = new UpdateExecutionRequest(true);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
 
         assertThat(updatedExecutionId).contains(executionId);
         verify(processExecutionTxService).updateExecutionRetained(executionId, true);
@@ -161,7 +163,8 @@ class ProcessExecutionServiceTest {
     void updateExecutionRetainedShouldNotNotifyWhenExecutionNotFound() {
         when(processExecutionTxService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, false);
+        UpdateExecutionRequest request = new UpdateExecutionRequest(false);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
 
         assertThat(updatedExecutionId).isEmpty();
         verify(processExecutionTxService).updateExecutionRetained(executionId, false);

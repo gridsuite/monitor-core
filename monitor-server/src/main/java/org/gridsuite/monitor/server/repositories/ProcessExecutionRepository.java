@@ -62,10 +62,11 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
             failed_selected AS (
                 SELECT failed_ranked.*
                 FROM failed_ranked
-                INNER JOIN completed_threshold
+                LEFT JOIN completed_threshold
                     ON completed_threshold.type = failed_ranked.type
                 WHERE failed_ranked.row_num = 1
-                  AND failed_ranked.scheduled_at > completed_threshold.oldest_scheduled_at
+                  AND (completed_threshold.oldest_scheduled_at IS NULL
+                       OR failed_ranked.scheduled_at > completed_threshold.oldest_scheduled_at)
             ),
             result AS (
                 SELECT *

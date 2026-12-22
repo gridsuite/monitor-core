@@ -10,14 +10,15 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.shortcircuit.ShortCircuitAnalysisResult;
 import com.powsybl.shortcircuit.ShortCircuitParameters;
+import org.gridsuite.computation.dto.shortcircuit.EnrichedShortCircuitResult;
+import org.gridsuite.computation.dto.shortcircuit.PreparedShortCircuitParameters;
 import org.gridsuite.monitor.worker.server.config.MonitorWorkerConfig;
-import org.gridsuite.monitor.worker.server.dto.parameters.shortcircuit.ShortCircuitParametersInfos;
-import org.gridsuite.monitor.worker.server.dto.parameters.shortcircuit.ShortCircuitPredefinedConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.restclient.test.autoconfigure.RestClientTest;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -57,34 +58,30 @@ class ShortCircuitRestClientTest {
     }
 
     @Test
-    void getParameters() throws JsonProcessingException {
-        ShortCircuitParametersInfos expectedParameters = ShortCircuitParametersInfos.builder()
-            .provider("ShortCircuit-provider")
-            .predefinedParameters(ShortCircuitPredefinedConfiguration.ICC_MAX_WITH_CEI909)
-            .commonParameters(new ShortCircuitParameters())
-            .specificParametersPerProvider(Map.of("ShortCircuit-provider", Map.of("nodeCluster", "bus1")))
-            .build();
+    void getPreparedParameters() throws JsonProcessingException {
+        PreparedShortCircuitParameters expectedParameters = new PreparedShortCircuitParameters(
+                "ShortCircuit-provider", new ShortCircuitParameters(), Map.of("nodeCluster", "bus1"));
 
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://shortcircuit-server/v1/parameters/" + PARAMETERS_UUID))
+                "http://shortcircuit-server/v1/parameters/" + PARAMETERS_UUID + "/prepared"))
             .andRespond(MockRestResponseCreators.withSuccess()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(objectMapper.writeValueAsString(expectedParameters)));
 
-        ShortCircuitParametersInfos result = shortCircuitRestClient.getParameters(PARAMETERS_UUID);
+        PreparedShortCircuitParameters result = shortCircuitRestClient.getPreparedParameters(PARAMETERS_UUID);
 
         assertThat(result).usingRecursiveComparison().isEqualTo(expectedParameters);
     }
 
     @Test
-    void getParametersNotFound() {
+    void getPreparedParametersNotFound() {
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://shortcircuit-server/v1/parameters/" + PARAMETERS_ERROR_UUID))
+                "http://shortcircuit-server/v1/parameters/" + PARAMETERS_ERROR_UUID + "/prepared"))
             .andRespond(MockRestResponseCreators.withServerError());
 
-        assertThatThrownBy(() -> shortCircuitRestClient.getParameters(PARAMETERS_ERROR_UUID))
+        assertThatThrownBy(() -> shortCircuitRestClient.getPreparedParameters(PARAMETERS_ERROR_UUID))
             .isInstanceOf(HttpServerErrorException.InternalServerError.class);
     }
 
@@ -101,6 +98,20 @@ class ShortCircuitRestClientTest {
                 .body(objectMapper.writeValueAsString(RESULT_UUID)));
 
         assertThatNoException().isThrownBy(() -> shortCircuitRestClient.saveResult(RESULT_UUID, result));
+    }
+
+    @Test
+    void saveEnrichedResultSuccess() throws JsonProcessingException {
+        EnrichedShortCircuitResult result = new EnrichedShortCircuitResult(mock(ShortCircuitAnalysisResult.class), null,
+                Map.of("bus1", new EnrichedShortCircuitResult.ShortCircuitLimit("VL1", 10.5, 200.0)));
+
+        server.expect(MockRestRequestMatchers.method(HttpMethod.POST))
+            .andExpect(MockRestRequestMatchers.requestTo("http://shortcircuit-server/v1/results/" + RESULT_UUID + "/enriched"))
+            .andExpect(MockRestRequestMatchers.content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(MockRestRequestMatchers.content().json(objectMapper.writeValueAsString(result)))
+            .andRespond(MockRestResponseCreators.withStatus(HttpStatus.CREATED));
+
+        assertThatNoException().isThrownBy(() -> shortCircuitRestClient.saveEnrichedResult(RESULT_UUID, result));
     }
 
     @Test

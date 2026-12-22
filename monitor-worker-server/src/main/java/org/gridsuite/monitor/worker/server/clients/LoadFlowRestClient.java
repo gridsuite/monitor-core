@@ -8,7 +8,8 @@ package org.gridsuite.monitor.worker.server.clients;
 
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.loadflow.LoadFlowResult;
-import org.gridsuite.monitor.worker.server.dto.parameters.loadflow.LoadFlowParametersInfos;
+import org.gridsuite.computation.dto.loadflow.EnrichedLoadFlowResult;
+import org.gridsuite.computation.dto.loadflow.PreparedLoadFlowParameters;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -34,15 +35,25 @@ public class LoadFlowRestClient {
             .build();
     }
 
-    public LoadFlowParametersInfos getParameters(UUID loadFlowParametersUuid) {
+    public PreparedLoadFlowParameters getPreparedParameters(UUID loadFlowParametersUuid) {
         if (loadFlowParametersUuid == null) {
             throw new PowsyblException("Loadflow parameters UUID is null !!");
         }
 
         return restClient.get()
-            .uri("/parameters/{loadFlowParametersUuid}", loadFlowParametersUuid)
+            .uri("/parameters/{loadFlowParametersUuid}/prepared", loadFlowParametersUuid)
             .retrieve()
-            .body(LoadFlowParametersInfos.class);
+            .body(PreparedLoadFlowParameters.class);
+    }
+
+    public UUID saveEnrichedResult(EnrichedLoadFlowResult result) {
+        Objects.requireNonNull(result);
+        return restClient.post()
+            .uri("/results/enriched")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(result)
+            .retrieve()
+            .body(UUID.class);
     }
 
     public UUID saveResult(LoadFlowResult result) {

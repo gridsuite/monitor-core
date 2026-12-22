@@ -8,13 +8,17 @@ package org.gridsuite.monitor.worker.server.clients;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowResultImpl;
-import org.gridsuite.monitor.worker.server.dto.parameters.loadflow.LoadFlowParametersInfos;
+import org.gridsuite.computation.dto.loadflow.EnrichedLoadFlowResult;
+import org.gridsuite.computation.dto.loadflow.PreparedLoadFlowParameters;
+import org.gridsuite.monitor.worker.server.config.MonitorWorkerConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.restclient.test.autoconfigure.RestClientTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -23,6 +27,7 @@ import org.springframework.test.web.client.response.MockRestResponseCreators;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClientException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,6 +37,7 @@ import static org.assertj.core.api.Assertions.*;
  * @author Franck Lecuyer <franck.lecuyer at rte-france.com>
  */
 @RestClientTest(LoadFlowRestClient.class)
+@Import(MonitorWorkerConfig.class)
 class LoadFlowRestClientTest {
     @Autowired
     private LoadFlowRestClient loadFlowRestClient;
@@ -52,31 +58,29 @@ class LoadFlowRestClientTest {
     }
 
     @Test
-    void getParameters() throws JsonProcessingException {
-        LoadFlowParametersInfos expectedParameters = LoadFlowParametersInfos.builder()
-            .provider("OpenLoadFlow")
-            .build();
+    void getPreparedParameters() throws JsonProcessingException {
+        PreparedLoadFlowParameters expectedParameters = new PreparedLoadFlowParameters("OpenLoadFlow", new LoadFlowParameters());
 
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://loadflow-server/v1/parameters/" + PARAMETERS_UUID))
+                "http://loadflow-server/v1/parameters/" + PARAMETERS_UUID + "/prepared"))
             .andRespond(MockRestResponseCreators.withSuccess()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(objectMapper.writeValueAsString(expectedParameters)));
 
-        LoadFlowParametersInfos result = loadFlowRestClient.getParameters(PARAMETERS_UUID);
+        PreparedLoadFlowParameters result = loadFlowRestClient.getPreparedParameters(PARAMETERS_UUID);
 
         assertThat(result).usingRecursiveComparison().isEqualTo(expectedParameters);
     }
 
     @Test
-    void getParametersNotFound() {
+    void getPreparedParametersNotFound() {
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://loadflow-server/v1/parameters/" + PARAMETERS_ERROR_UUID))
+                "http://loadflow-server/v1/parameters/" + PARAMETERS_ERROR_UUID + "/prepared"))
             .andRespond(MockRestResponseCreators.withServerError());
 
-        assertThatThrownBy(() -> loadFlowRestClient.getParameters(PARAMETERS_ERROR_UUID))
+        assertThatThrownBy(() -> loadFlowRestClient.getPreparedParameters(PARAMETERS_ERROR_UUID))
             .isInstanceOf(HttpServerErrorException.InternalServerError.class);
     }
 
@@ -93,6 +97,29 @@ class LoadFlowRestClientTest {
                 .body(objectMapper.writeValueAsString(RESULT_UUID)));
 
         UUID returnedUuid = loadFlowRestClient.saveResult(result);
+
+        assertThat(returnedUuid).isEqualTo(RESULT_UUID);
+    }
+
+    @Test
+    void saveEnrichedResult() throws JsonProcessingException {
+        LoadFlowResult result = new LoadFlowResultImpl(true, Map.of(), null, List.of());
+        EnrichedLoadFlowResult enrichedResult = new EnrichedLoadFlowResult(result, List.of(), List.of(),
+                List.of(), Map.of());
+
+        String serializedResult = objectMapper.writeValueAsString(enrichedResult);
+        assertThat(objectMapper.readValue(serializedResult, EnrichedLoadFlowResult.class))
+                .usingRecursiveComparison().isEqualTo(enrichedResult);
+
+        server.expect(MockRestRequestMatchers.method(HttpMethod.POST))
+            .andExpect(MockRestRequestMatchers.requestTo("http://loadflow-server/v1/results/enriched"))
+            .andExpect(MockRestRequestMatchers.content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(MockRestRequestMatchers.content().json(objectMapper.writeValueAsString(enrichedResult)))
+            .andRespond(MockRestResponseCreators.withSuccess()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(objectMapper.writeValueAsString(RESULT_UUID)));
+
+        UUID returnedUuid = loadFlowRestClient.saveEnrichedResult(enrichedResult);
 
         assertThat(returnedUuid).isEqualTo(RESULT_UUID);
     }

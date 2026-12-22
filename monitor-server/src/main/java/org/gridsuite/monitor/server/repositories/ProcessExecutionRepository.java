@@ -70,9 +70,9 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
             result AS (
                 SELECT *
                 FROM completed_selected
-        
+
                 UNION ALL
-        
+
                 SELECT *
                 FROM failed_selected
             )

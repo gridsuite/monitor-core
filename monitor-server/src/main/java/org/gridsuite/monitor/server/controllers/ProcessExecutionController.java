@@ -257,8 +257,8 @@ public class ProcessExecutionController {
     @PostMapping("/executions/{executionId}/contingency-study-requests")
     @Operation(summary = "Create a study from a security analysis execution id")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The study has been created"),
-        @ApiResponse(responseCode = "404", description = "Process execution was not found"),
-        @ApiResponse(responseCode = "409", description = "Execution is not a security analysis execution")})
+        @ApiResponse(responseCode = "404", description = "Process execution or process config was not found"),
+        @ApiResponse(responseCode = "400", description = "Process execution is not a security analysis execution")})
     @PreAuthorize("@authorizationService.canWrite(#parentFolderId)")
     public ResponseEntity<UUID> createContingencyStudy(
         @Parameter(description = "Execution UUID") @PathVariable UUID executionId,

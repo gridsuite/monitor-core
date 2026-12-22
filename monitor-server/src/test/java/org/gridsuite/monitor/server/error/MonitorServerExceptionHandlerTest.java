@@ -15,6 +15,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.DIFFERENT_PROCESS_CONFIG_TYPE;
+import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.PROCESS_CONFIG_BAD_TYPE;
+import static org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode.PROCESS_CONFIG_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -39,4 +41,27 @@ class MonitorServerExceptionHandlerTest {
         assertEquals("monitor.server.differentProcessConfigType", response.getBody().getBusinessErrorCode());
     }
 
+    @Test
+    void mapsBadProcessConfigTypeToBadRequest() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/executions/uuid/contingency-study-requests");
+        MonitorServerException exception = new MonitorServerException(PROCESS_CONFIG_BAD_TYPE, "Invalid process config type");
+
+        ResponseEntity<PowsyblWsProblemDetail> response = handler.handleMonitorServerException(exception, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isNotNull();
+        assertEquals(PROCESS_CONFIG_BAD_TYPE.value(), response.getBody().getBusinessErrorCode());
+    }
+
+    @Test
+    void mapsMissingProcessConfigToNotFound() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/executions/uuid/contingency-study-requests");
+        MonitorServerException exception = new MonitorServerException(PROCESS_CONFIG_NOT_FOUND, "Process config not found");
+
+        ResponseEntity<PowsyblWsProblemDetail> response = handler.handleMonitorServerException(exception, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).isNotNull();
+        assertEquals(PROCESS_CONFIG_NOT_FOUND.value(), response.getBody().getBusinessErrorCode());
+    }
 }

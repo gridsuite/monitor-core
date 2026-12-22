@@ -14,7 +14,9 @@ import com.powsybl.ws.commons.error.BusinessErrorCode;
 public enum MonitorServerBusinessErrorCode implements BusinessErrorCode {
     DIFFERENT_PROCESS_CONFIG_TYPE("monitor.server.differentProcessConfigType"),
     UNSUPPORTED_PROVIDER("monitor.server.unsupportedProvider"),
-    EXECUTION_RETAINED("monitor.server.executionRetained");
+    EXECUTION_RETAINED("monitor.server.executionRetained"),
+    PROCESS_CONFIG_NOT_FOUND("monitor.server.processConfigNotFound"),
+    PROCESS_CONFIG_BAD_TYPE("monitor.server.processConfigBadType");
 
     private final String code;
 

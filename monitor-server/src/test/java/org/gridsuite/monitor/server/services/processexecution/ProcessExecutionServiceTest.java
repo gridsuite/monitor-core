@@ -24,6 +24,8 @@ import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
+import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
@@ -598,18 +600,21 @@ class ProcessExecutionServiceTest {
 
     @Test
     void createContingencyStudyFailsWhenProcessConfigIsMissing() {
+        UUID parentFolderId = UUID.randomUUID();
         ProcessExecution execution = ProcessExecution.builder().caseUuid(caseUuid).processConfigId(UUID.randomUUID()).build();
         when(processExecutionTxService.getExecution(executionId)).thenReturn(Optional.of(execution));
         when(processExecutionTxService.getProcessConfig(execution.processConfigId())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study"))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("Process config not found for the execution");
+        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, parentFolderId, "study"))
+            .isInstanceOf(MonitorServerException.class)
+            .extracting(exception -> ((MonitorServerException) exception).getBusinessErrorCode())
+            .isEqualTo(MonitorServerBusinessErrorCode.PROCESS_CONFIG_NOT_FOUND);
     }
 
     @Test
     void createContingencyStudyFailsForNonSecurityAnalysisConfig() {
         UUID processConfigId = UUID.randomUUID();
+        UUID parentFolderId = UUID.randomUUID();
         ProcessExecution execution = ProcessExecution.builder().caseUuid(caseUuid).processConfigId(processConfigId).build();
         ProcessConfig processConfig = mock(ProcessConfig.class);
         when(processConfig.processType()).thenReturn(ProcessType.LOADFLOW);
@@ -617,9 +622,10 @@ class ProcessExecutionServiceTest {
         when(processExecutionTxService.getProcessConfig(processConfigId))
             .thenReturn(Optional.of(new PersistedProcessConfig(processConfigId, processConfig)));
 
-        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, UUID.randomUUID(), "study"))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("Process config type must be : " + ProcessType.SECURITY_ANALYSIS);
+        assertThatThrownBy(() -> processExecutionService.createContingencyStudy(executionId, parentFolderId, "study"))
+            .isInstanceOf(MonitorServerException.class)
+            .extracting(exception -> ((MonitorServerException) exception).getBusinessErrorCode())
+            .isEqualTo(MonitorServerBusinessErrorCode.PROCESS_CONFIG_BAD_TYPE);
         verifyNoInteractions(exploreRestClient);
     }
 

@@ -25,6 +25,8 @@ import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
+import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
@@ -329,10 +331,10 @@ public class ProcessExecutionService {
             UUID processConfigId = processExecution.get().processConfigId();
             Optional<PersistedProcessConfig> persistedProcessConfigOpt = processExecutionTxService.getProcessConfig(processConfigId);
             if (persistedProcessConfigOpt.isEmpty()) {
-                throw new IllegalArgumentException("Process config not found for the execution");
+                throw new MonitorServerException(MonitorServerBusinessErrorCode.PROCESS_CONFIG_NOT_FOUND, "Process config not found for the execution");
             }
             if (persistedProcessConfigOpt.get().processConfig().processType() != ProcessType.SECURITY_ANALYSIS) {
-                throw new IllegalArgumentException("Process config type must be : " + ProcessType.SECURITY_ANALYSIS);
+                throw new MonitorServerException(MonitorServerBusinessErrorCode.PROCESS_CONFIG_BAD_TYPE, "Process config type must be : " + ProcessType.SECURITY_ANALYSIS);
             }
             SecurityAnalysisConfig securityAnalysisConfig = (SecurityAnalysisConfig) persistedProcessConfigOpt.get().processConfig();
             List<ModificationInfo> modificationInfos = securityAnalysisConfig.modifications();

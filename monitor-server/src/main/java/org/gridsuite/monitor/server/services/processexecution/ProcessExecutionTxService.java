@@ -8,10 +8,7 @@ package org.gridsuite.monitor.server.services.processexecution;
 
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
-import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
+import org.gridsuite.monitor.commons.types.processexecution.*;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
@@ -29,10 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -223,7 +217,33 @@ public class ProcessExecutionTxService {
     }
 
     public List<ProcessExecution> getAutomaticProcessExecutions() {
-        return processExecutionRepository.findLastThreeCompletedAndLastRecentlyFailedAutomatic().stream()
+        List<ProcessExecutionEntity> processExecutions = new ArrayList<>();
+
+        for (ProcessType processType : ProcessType.values()) {
+            List<ProcessExecutionEntity> lastThreeCompletedProcessExecutions =
+                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
+            Instant olderCompletedProcessExecutionDate = lastThreeCompletedProcessExecutions.stream()
+                    .map(ProcessExecutionEntity::getScheduledAt)
+                    .min(Instant::compareTo)
+                    .orElse(null);
+
+            Optional<ProcessExecutionEntity> lastFailedProcessExecution =
+                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
+
+            if (!lastThreeCompletedProcessExecutions.isEmpty()) {
+                processExecutions.addAll(lastThreeCompletedProcessExecutions);
+            }
+
+            if (lastFailedProcessExecution.isPresent() &&
+                    (lastThreeCompletedProcessExecutions.isEmpty() || lastFailedProcessExecution.get().getScheduledAt().isAfter(Objects.requireNonNull(olderCompletedProcessExecutionDate)))) {
+                processExecutions.add(lastFailedProcessExecution.get());
+            }
+        }
+
+        return processExecutions.stream()
+                .sorted(Comparator
+                        .comparing(ProcessExecutionEntity::getType)
+                        .thenComparing(ProcessExecutionEntity::getScheduledAt, Comparator.reverseOrder()))
                 .map(processExecutionMapper::toDto)
                 .toList();
     }

@@ -57,6 +57,8 @@ class ConsumerServiceTest {
     private ProcessExecutionService processExecutionService;
     @Mock
     private AutomaticProcessExecutionService automaticProcessExecutionService;
+    @Mock
+    private org.gridsuite.monitor.server.metrics.MonitorMetricsService monitorMetricsService;
 
     private ObjectMapper objectMapper;
     private ConsumerService consumerService;
@@ -65,7 +67,7 @@ class ConsumerServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
-        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper, "default");
+        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper, "default", monitorMetricsService);
     }
 
     @Test

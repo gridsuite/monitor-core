@@ -73,6 +73,9 @@ class ProcessExecutionServiceTest {
     @Mock
     private ProcessExecutionTxService processExecutionTxService;
 
+    @Mock
+    private org.gridsuite.monitor.server.metrics.ProcessExecutionMetricsRecorder processExecutionMetricsRecorder;
+
     @InjectMocks
     private ProcessExecutionService processExecutionService;
 
@@ -138,6 +141,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
 
         verify(processExecutionTxService).updateExecution(executionId, update);
+        verify(processExecutionMetricsRecorder).recordIfAutomatic(executionId, ProcessType.SECURITY_ANALYSIS);
         verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 

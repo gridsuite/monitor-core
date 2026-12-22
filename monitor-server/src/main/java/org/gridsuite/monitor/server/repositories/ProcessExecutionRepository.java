@@ -32,4 +32,20 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
                 GROUP BY pe.type
         """)
     List<ProcessTypeCount> countScheduledByProcessTypeByUserId(String userId);
+
+    @Query(value = """
+        SELECT DISTINCT ON (execution.type) execution.*
+        FROM process_execution execution
+        WHERE execution.user_id = :userId
+        ORDER BY execution.type, execution.scheduled_at DESC
+        """, nativeQuery = true)
+    List<ProcessExecutionEntity> findLastScheduledAtExecutionsByProcessTypeByUserId(String userId);
+
+    @Query(value = """
+        SELECT DISTINCT ON (execution.type) execution.*
+        FROM process_execution execution
+        WHERE execution.user_id = :userId
+        ORDER BY execution.type, execution.started_at DESC
+        """, nativeQuery = true)
+    List<ProcessExecutionEntity> findLastStartedAtExecutionsByProcessTypeByUserId(String userId);
 }

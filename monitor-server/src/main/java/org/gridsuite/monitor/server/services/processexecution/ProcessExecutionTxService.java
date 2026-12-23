@@ -220,24 +220,20 @@ public class ProcessExecutionTxService {
         List<ProcessExecutionEntity> processExecutions = new ArrayList<>();
 
         for (ProcessType processType : ProcessType.values()) {
-            List<ProcessExecutionEntity> lastThreeCompletedProcessExecutions =
+            List<ProcessExecutionEntity> lastThreeCompletedProcessExecutionsOrdered =
                     processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
-            Instant olderCompletedProcessExecutionDate = lastThreeCompletedProcessExecutions.stream()
-                    .map(ProcessExecutionEntity::getScheduledAt)
-                    .min(Instant::compareTo)
-                    .orElse(null);
+
+            processExecutions.addAll(lastThreeCompletedProcessExecutionsOrdered);
 
             Optional<ProcessExecutionEntity> lastFailedProcessExecution =
                     processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
-
-            if (!lastThreeCompletedProcessExecutions.isEmpty()) {
-                processExecutions.addAll(lastThreeCompletedProcessExecutions);
+            if (!lastThreeCompletedProcessExecutionsOrdered.isEmpty()) {
+                lastFailedProcessExecution = lastFailedProcessExecution
+                        .filter(failed ->
+                                failed.getScheduledAt().isAfter(lastThreeCompletedProcessExecutionsOrdered.getLast().getScheduledAt()));
             }
 
-            if (lastFailedProcessExecution.isPresent() &&
-                    (lastThreeCompletedProcessExecutions.isEmpty() || lastFailedProcessExecution.get().getScheduledAt().isAfter(Objects.requireNonNull(olderCompletedProcessExecutionDate)))) {
-                processExecutions.add(lastFailedProcessExecution.get());
-            }
+            lastFailedProcessExecution.ifPresent(processExecutions::add);
         }
 
         return processExecutions.stream()

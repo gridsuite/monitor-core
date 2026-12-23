@@ -853,16 +853,16 @@ class ProcessExecutionTxServiceTest {
             ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T11:00:00Z");
 
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(List.of());
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(securityAnalysisFailure));
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(List.of());
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(loadflowFailure));
 
         List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
@@ -881,16 +881,16 @@ class ProcessExecutionTxServiceTest {
             buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T13:00:00Z"));
 
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(securityAnalysisCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.empty());
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(loadflowCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.empty());
 
         List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
@@ -920,16 +920,16 @@ class ProcessExecutionTxServiceTest {
             ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T13:00:00Z");
 
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(securityAnalysisCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(securityAnalysisFailure));
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(loadflowCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(loadflowFailure));
 
         List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();

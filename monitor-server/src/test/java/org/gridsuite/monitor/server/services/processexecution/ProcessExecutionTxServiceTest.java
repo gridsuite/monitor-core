@@ -839,6 +839,126 @@ class ProcessExecutionTxServiceTest {
     }
 
     @Test
+    void getAutomaticProcessExecutionsShouldReturnEmptyWhenThereAreNoExecutions() {
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldReturnFailedExecutionsWhenThereAreNoCompletedExecutions() {
+        ProcessExecutionEntity securityAnalysisFailure = buildAutomaticExecution(
+            ProcessType.SECURITY_ANALYSIS, ProcessStatus.FAILED, "2026-01-01T10:00:00Z");
+        ProcessExecutionEntity loadflowFailure = buildAutomaticExecution(
+            ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T11:00:00Z");
+
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(List.of());
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(securityAnalysisFailure));
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(List.of());
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(loadflowFailure));
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).extracting(ProcessExecution::id)
+            .containsExactly(loadflowFailure.getId(), securityAnalysisFailure.getId());
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldReturnCompletedExecutionsWhenThereAreNoFailures() {
+        List<ProcessExecutionEntity> securityAnalysisCompletions = List.of(
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T12:00:00Z"),
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T11:00:00Z"));
+        List<ProcessExecutionEntity> loadflowCompletions = List.of(
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T14:00:00Z"),
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T13:00:00Z"));
+
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(securityAnalysisCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.empty());
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(loadflowCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.empty());
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).extracting(ProcessExecution::id)
+            .containsExactly(
+                loadflowCompletions.get(0).getId(),
+                loadflowCompletions.get(1).getId(),
+                securityAnalysisCompletions.get(0).getId(),
+                securityAnalysisCompletions.get(1).getId());
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldKeepOnlyFailuresNewerThanOldestCompletedExecutionPerType() {
+        List<ProcessExecutionEntity> securityAnalysisCompletions = List.of(
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T12:00:00Z"),
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T11:00:00Z"),
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T10:00:00Z"));
+        ProcessExecutionEntity securityAnalysisFailure = buildAutomaticExecution(
+            ProcessType.SECURITY_ANALYSIS, ProcessStatus.FAILED, "2026-01-01T13:00:00Z");
+
+        List<ProcessExecutionEntity> loadflowCompletions = List.of(
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T16:00:00Z"),
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T15:00:00Z"),
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T14:00:00Z"));
+        ProcessExecutionEntity loadflowFailure = buildAutomaticExecution(
+            ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T13:00:00Z");
+
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(securityAnalysisCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(securityAnalysisFailure));
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(loadflowCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(loadflowFailure));
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).extracting(ProcessExecution::id)
+            .containsExactly(
+                loadflowCompletions.get(0).getId(),
+                loadflowCompletions.get(1).getId(),
+                loadflowCompletions.get(2).getId(),
+                securityAnalysisFailure.getId(),
+                securityAnalysisCompletions.get(0).getId(),
+                securityAnalysisCompletions.get(1).getId(),
+                securityAnalysisCompletions.get(2).getId());
+    }
+
+    private ProcessExecutionEntity buildAutomaticExecution(ProcessType type, ProcessStatus status, String scheduledAt) {
+        return ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .type(type.name())
+            .caseUuid(caseUuid)
+            .processConfigId(UUID.randomUUID())
+            .status(status)
+            .triggerType(ProcessExecutionTriggerType.AUTO)
+            .scheduledAt(Instant.parse(scheduledAt))
+            .userId("Automatic")
+            .build();
+    }
+
+    @Test
     void getExecutionReturnsExecution() {
         UUID executionUuid = UUID.randomUUID();
         UUID configUuid = UUID.randomUUID();

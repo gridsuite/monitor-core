@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.server.DisableCsrfTestConfiguration;
 import org.gridsuite.monitor.server.PropertyServerNameProvider;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -317,6 +318,31 @@ class ProcessExecutionControllerTest {
     }
 
     @Test
+    void getAutomaticProcessExecutions() throws Exception {
+        ProcessExecution processExecution1 = new ProcessExecution(
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case1", UUID.randomUUID(), ProcessStatus.COMPLETED,
+            ProcessExecutionTriggerType.AUTO, "env1", Instant.now().minusSeconds(80), Instant.now().minusSeconds(60),
+            Instant.now().minusSeconds(30), UUID.randomUUID(), "Automatic", "Automatic", false, false
+        );
+        ProcessExecution processExecution2 = new ProcessExecution(
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case2", UUID.randomUUID(), ProcessStatus.FAILED,
+            ProcessExecutionTriggerType.AUTO, "env2", Instant.now().minusSeconds(70), Instant.now().minusSeconds(50), null,
+            UUID.randomUUID(), "Automatic", "Automatic", false, false
+        );
+        List<ProcessExecution> processExecutionList = List.of(processExecution1, processExecution2);
+
+        when(processExecutionService.getAutomaticProcessExecutions()).thenReturn(processExecutionList);
+
+        mockMvc.perform(get("/v1/automatic-executions").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(content().json(objectMapper.writeValueAsString(processExecutionList)));
+
+        verify(processExecutionService).getAutomaticProcessExecutions();
+    }
+
+    @Test
     void getExecutionShouldReturn() throws Exception {
         UUID executionId = UUID.randomUUID();
         ProcessExecution processExecution = mock(ProcessExecution.class);
@@ -418,27 +444,29 @@ class ProcessExecutionControllerTest {
     @Test
     void updateExecutionRetainedReturnsOK() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(executionId));
+        UpdateExecutionRequest request = new UpdateExecutionRequest(true);
+        when(processExecutionService.updateExecution(executionId, request)).thenReturn(Optional.of(executionId));
 
-        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+        mockMvc.perform(put("/v1/executions/{executionId}", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(true)))
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, true);
+        verify(processExecutionService).updateExecution(executionId, request);
     }
 
     @Test
     void updateExecutionRetainedReturnsNotFound() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+        UpdateExecutionRequest request = new UpdateExecutionRequest(false);
+        when(processExecutionService.updateExecution(executionId, request)).thenReturn(Optional.empty());
 
-        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+        mockMvc.perform(put("/v1/executions/{executionId}", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(false)))
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isNotFound());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, false);
+        verify(processExecutionService).updateExecution(executionId, request);
     }
 
     @Test

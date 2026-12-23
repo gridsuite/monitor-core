@@ -18,6 +18,7 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
@@ -185,6 +186,10 @@ public class ProcessExecutionService {
         return processExecutions.stream().map(execution -> execution.withUserIdentity(fullNames.get(execution.userId()))).toList();
     }
 
+    public List<ProcessExecution> getAutomaticProcessExecutions() {
+        return processExecutionTxService.getAutomaticProcessExecutions();
+    }
+
     public Optional<ProcessStatus> getExecutionStatus(UUID executionId) {
         return processExecutionTxService.getExecution(executionId).map(ProcessExecution::status);
     }
@@ -194,8 +199,8 @@ public class ProcessExecutionService {
         return processExecution.map(execution -> execution.withUserIdentity(userIdentityService.getFullName(execution.userId())));
     }
 
-    public Optional<UUID> updateExecutionRetained(UUID executionId, boolean retained) {
-        return processExecutionTxService.updateExecutionRetained(executionId, retained)
+    public Optional<UUID> updateExecution(UUID executionId, UpdateExecutionRequest request) {
+        return processExecutionTxService.updateExecutionRetained(executionId, request.retained())
             .map(execution -> {
                 frontendNotificationService.sendProcessUpdatedMessage(
                     PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));

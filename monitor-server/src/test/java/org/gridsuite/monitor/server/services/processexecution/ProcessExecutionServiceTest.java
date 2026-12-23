@@ -16,6 +16,7 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -150,7 +151,8 @@ class ProcessExecutionServiceTest {
             .build();
         when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, true);
+        UpdateExecutionRequest request = new UpdateExecutionRequest(true);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
 
         assertThat(updatedExecutionId).contains(executionId);
         verify(processExecutionTxService).updateExecutionRetained(executionId, true);
@@ -161,7 +163,8 @@ class ProcessExecutionServiceTest {
     void updateExecutionRetainedShouldNotNotifyWhenExecutionNotFound() {
         when(processExecutionTxService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, false);
+        UpdateExecutionRequest request = new UpdateExecutionRequest(false);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
 
         assertThat(updatedExecutionId).isEmpty();
         verify(processExecutionTxService).updateExecutionRetained(executionId, false);
@@ -535,6 +538,26 @@ class ProcessExecutionServiceTest {
 
         assertThat(result).isEqualTo(List.of(processExecution1WithUserIdentity, processExecution2WithUserIdentity));
         verify(processExecutionTxService).getProcessExecutions();
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldDelegateToTxService() {
+        ProcessExecution execution = ProcessExecution.builder()
+                .id(UUID.randomUUID())
+                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .caseUuid(caseUuid)
+                .processConfigId(UUID.randomUUID())
+                .status(ProcessStatus.COMPLETED)
+                .triggerType(ProcessExecutionTriggerType.AUTO)
+                .scheduledAt(Instant.now())
+                .userId("Automatic")
+                .build();
+        when(processExecutionTxService.getAutomaticProcessExecutions()).thenReturn(List.of(execution));
+
+        List<ProcessExecution> result = processExecutionService.getAutomaticProcessExecutions();
+
+        assertThat(result).containsExactly(execution);
+        verify(processExecutionTxService).getAutomaticProcessExecutions();
     }
 
     @Test

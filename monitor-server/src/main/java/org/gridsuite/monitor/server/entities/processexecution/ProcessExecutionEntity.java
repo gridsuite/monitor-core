@@ -10,6 +10,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
+import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,7 +32,8 @@ public class ProcessExecutionEntity {
     private UUID id;
 
     @Column
-    private String type;
+    @Enumerated(EnumType.STRING)
+    private ProcessType type;
 
     @Column
     private UUID caseUuid;

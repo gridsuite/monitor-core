@@ -97,7 +97,7 @@ class ProcessExecutionTxServiceTest {
 
     @Test
     void createExecutionPersistsTriggerType() {
-        when(s3PathResolver.toDebugLocation(eq(ProcessType.SECURITY_ANALYSIS.name()), any(UUID.class))).thenReturn(debugFileLocation);
+        when(s3PathResolver.toDebugLocation(eq(ProcessType.SECURITY_ANALYSIS), any(UUID.class))).thenReturn(debugFileLocation);
         when(processConfigService.getProcessConfig(any(UUID.class))).thenReturn(Optional.of(new PersistedProcessConfig(UUID.randomUUID(), securityAnalysisConfig)));
 
         Optional<ProcessCreationResult> result = processExecutionTxService.createExecution(
@@ -108,7 +108,7 @@ class ProcessExecutionTxServiceTest {
         verify(processConfigService).getProcessConfig(any(UUID.class));
         verify(executionRepository).save(argThat(execution ->
                         execution.getId() != null &&
-                        ProcessType.SECURITY_ANALYSIS.name().equals(execution.getType()) &&
+                        ProcessType.SECURITY_ANALYSIS.equals(execution.getType()) &&
                         caseUuid.equals(execution.getCaseUuid()) &&
                         caseName.equals(execution.getCaseName()) &&
                         userId.equals(execution.getUserId()) &&
@@ -117,14 +117,14 @@ class ProcessExecutionTxServiceTest {
                         execution.getScheduledAt() != null &&
                         execution.getStartedAt() == null
         ));
-        verify(s3PathResolver).toDebugLocation(eq(ProcessType.SECURITY_ANALYSIS.name()), any(UUID.class));
+        verify(s3PathResolver).toDebugLocation(eq(ProcessType.SECURITY_ANALYSIS), any(UUID.class));
     }
 
     @Test
     void updateExecutionStatusShouldUpdateStatusOnly() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(executionId)
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .reportId(reportId)
                 .userId(userId)
@@ -149,7 +149,7 @@ class ProcessExecutionTxServiceTest {
     void updateExecutionStatusShouldUpdateAllFields() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(executionId)
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .reportId(reportId)
                 .userId(userId)
@@ -404,7 +404,7 @@ class ProcessExecutionTxServiceTest {
     void updateStepStatusShouldAddNewStep() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(executionId)
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .userId(userId)
                 .status(ProcessStatus.RUNNING)
@@ -453,7 +453,7 @@ class ProcessExecutionTxServiceTest {
                 .build();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(executionId)
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .userId(userId)
                 .status(ProcessStatus.RUNNING)
@@ -513,7 +513,7 @@ class ProcessExecutionTxServiceTest {
             .build();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .caseUuid(caseUuid)
             .userId(userId)
             .status(ProcessStatus.RUNNING)
@@ -564,7 +564,7 @@ class ProcessExecutionTxServiceTest {
     private ProcessExecutionEntity buildExecutionWithSteps(ProcessExecutionStepEntity... steps) {
         return ProcessExecutionEntity.builder()
             .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .caseUuid(caseUuid)
             .userId(userId)
             .status(ProcessStatus.RUNNING)
@@ -785,7 +785,7 @@ class ProcessExecutionTxServiceTest {
         Instant completedAt1 = Instant.now();
         ProcessExecutionEntity execution1 = ProcessExecutionEntity.builder()
             .id(execution1Uuid)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .caseUuid(case1Uuid)
             .caseName(case1Name)
             .processConfigId(config1Uuid)
@@ -808,7 +808,7 @@ class ProcessExecutionTxServiceTest {
         Instant startedAt2 = Instant.now().minusSeconds(80);
         ProcessExecutionEntity execution2 = ProcessExecutionEntity.builder()
             .id(execution2Uuid)
-            .type(ProcessType.LOADFLOW.name())
+            .type(ProcessType.LOADFLOW)
             .caseUuid(case2Uuid)
             .caseName(case2Name)
             .processConfigId(config2Uuid)
@@ -826,11 +826,11 @@ class ProcessExecutionTxServiceTest {
         List<ProcessExecution> result = processExecutionTxService.getProcessExecutions();
 
         ProcessExecution processExecution1 = new ProcessExecution(
-            execution1Uuid, ProcessType.SECURITY_ANALYSIS.name(), case1Uuid, case1Name, config1Uuid, ProcessStatus.COMPLETED,
+            execution1Uuid, ProcessType.SECURITY_ANALYSIS, case1Uuid, case1Name, config1Uuid, ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt1, startedAt1, completedAt1, report1Uuid, "user1", null, false, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
-            execution2Uuid, ProcessType.LOADFLOW.name(), case2Uuid, case2Name, config2Uuid, ProcessStatus.RUNNING,
+            execution2Uuid, ProcessType.LOADFLOW, case2Uuid, case2Name, config2Uuid, ProcessStatus.RUNNING,
             ProcessExecutionTriggerType.MANUAL, "env2", scheduledAt2, startedAt2, null, report2Uuid, "user2", null, false, false
         );
 
@@ -853,16 +853,16 @@ class ProcessExecutionTxServiceTest {
             ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T11:00:00Z");
 
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(List.of());
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(securityAnalysisFailure));
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(List.of());
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(loadflowFailure));
 
         List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
@@ -881,16 +881,16 @@ class ProcessExecutionTxServiceTest {
             buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T13:00:00Z"));
 
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(securityAnalysisCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.empty());
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(loadflowCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.empty());
 
         List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
@@ -920,16 +920,16 @@ class ProcessExecutionTxServiceTest {
             ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T13:00:00Z");
 
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(securityAnalysisCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.SECURITY_ANALYSIS, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(securityAnalysisFailure));
         when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
             .thenReturn(loadflowCompletions);
         when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
-            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            ProcessType.LOADFLOW, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
             .thenReturn(Optional.of(loadflowFailure));
 
         List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
@@ -948,7 +948,7 @@ class ProcessExecutionTxServiceTest {
     private ProcessExecutionEntity buildAutomaticExecution(ProcessType type, ProcessStatus status, String scheduledAt) {
         return ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
-            .type(type.name())
+            .type(type)
             .caseUuid(caseUuid)
             .processConfigId(UUID.randomUUID())
             .status(status)
@@ -968,7 +968,7 @@ class ProcessExecutionTxServiceTest {
         Instant completedAt = Instant.now();
         ProcessExecutionEntity processExecutionEntity = ProcessExecutionEntity.builder()
             .id(executionUuid)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .caseUuid(caseUuid)
             .caseName(caseName)
             .processConfigId(configUuid)
@@ -982,7 +982,7 @@ class ProcessExecutionTxServiceTest {
             .userId("user1")
             .build();
         ProcessExecution processExecution = new ProcessExecution(
-            executionUuid, ProcessType.SECURITY_ANALYSIS.name(), caseUuid, caseName, configUuid, ProcessStatus.COMPLETED,
+            executionUuid, ProcessType.SECURITY_ANALYSIS, caseUuid, caseName, configUuid, ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt, startedAt, completedAt, reportUuid, "user1", null, false, false
         );
 
@@ -1010,7 +1010,7 @@ class ProcessExecutionTxServiceTest {
     void updateExecutionRetainedShouldUpdateAndReturnExecution() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .caseUuid(caseUuid)
             .processConfigId(UUID.randomUUID())
             .status(ProcessStatus.COMPLETED)
@@ -1046,7 +1046,7 @@ class ProcessExecutionTxServiceTest {
         Instant startedAt1 = Instant.now();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionUuid)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .steps(List.of(ProcessExecutionStepEntity.builder().id(stepId1).stepType("loadNetwork").stepOrder(0).status(StepStatus.RUNNING).startedAt(startedAt1).build(),
                 ProcessExecutionStepEntity.builder().id(stepId2).stepType("applyModifs").stepOrder(1).status(StepStatus.SCHEDULED).build()))
             .build();
@@ -1079,7 +1079,7 @@ class ProcessExecutionTxServiceTest {
         UUID executionUuid = UUID.randomUUID();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionUuid)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .steps(null)
             .build();
         when(executionRepository.findById(executionUuid)).thenReturn(Optional.of(execution));
@@ -1107,7 +1107,7 @@ class ProcessExecutionTxServiceTest {
             .build();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .reportId(reportId)
             .steps(List.of(step0, step1))
             .debugFileLocation(debugFileLocation)
@@ -1118,7 +1118,7 @@ class ProcessExecutionTxServiceTest {
 
         Optional<ProcessDeletionInfos> processDeletionInfos = processExecutionTxService.deleteExecution(executionId);
         assertThat(processDeletionInfos.get()).usingRecursiveComparison()
-            .isEqualTo(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId, List.of(new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)), debugFileLocation));
+            .isEqualTo(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, reportId, List.of(new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)), debugFileLocation));
 
         verify(executionRepository).findById(executionId);
         verify(executionRepository).delete(execution);
@@ -1244,7 +1244,7 @@ class ProcessExecutionTxServiceTest {
         UUID resultId = UUID.randomUUID();
         ProcessExecutionEntity executionWithTerminalStatus = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .reportId(reportId)
             .debugFileLocation("debug/file")
             .steps(new ArrayList<>(List.of(
@@ -1266,7 +1266,7 @@ class ProcessExecutionTxServiceTest {
 
         List<ProcessDeletionInfos> result = processExecutionTxService.deleteExpiredExecutions(deleteBefore);
 
-        assertThat(result).containsExactly(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId,
+        assertThat(result).containsExactly(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, reportId,
             List.of(new ResultInfos(resultId, ResultType.SECURITY_ANALYSIS)), "debug/file"));
         verify(executionRepository).deleteAll(List.of(executionWithTerminalStatus));
     }

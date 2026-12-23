@@ -81,7 +81,6 @@ public class ShortCircuitRunComputationStep extends AbstractProcessStep<ShortCir
         Map<String, String> specificParameters = ShortCircuitPreprocessor.normalizeSpecificParameters(response.specificParameters(), objectMapper,
                 filterIds -> resolveFilterIds(filterIds, network), filterIds -> resolveBusFilterIds(filterIds, network));
         ShortCircuitParameters parameters = ShortCircuitPreprocessor.prepareParameters(response.parameters(), specificParameters, response.provider());
-        ShortCircuitPreprocessor.prepareRunParameters(parameters, false);
         PreparedShortCircuitParameters prepared = new PreparedShortCircuitParameters(response.provider(), parameters, specificParameters);
         if (context.getDebugFileLocation() == null) {
             runComputation(context, network, prepared);

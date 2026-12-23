@@ -11,7 +11,6 @@ import com.powsybl.loadflow.LoadFlow;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowRunParameters;
 import org.gridsuite.computation.loadflow.LoadFlowPostprocessor;
-import org.gridsuite.computation.loadflow.LoadFlowPreprocessor;
 import org.gridsuite.monitor.commons.types.processconfig.LoadFlowConfig;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
@@ -47,7 +46,6 @@ public class LoadflowRunComputationStep extends AbstractProcessStep<LoadFlowConf
         ReportNode reportNode = context.getReportNode();
 
         var parameters = loadflowRestClient.getPreparedParameters(context.getConfig().loadflowParametersUuid());
-        LoadFlowPreprocessor.prepareRunParameters(parameters.parameters(), false);
         LoadFlowRunParameters runParameters = new LoadFlowRunParameters()
             .setParameters(parameters.parameters())
             .setReportNode(reportNode);

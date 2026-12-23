@@ -1107,6 +1107,7 @@ class ProcessExecutionTxServiceTest {
             .build();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
+            .type(ProcessType.SECURITY_ANALYSIS.name())
             .reportId(reportId)
             .steps(List.of(step0, step1))
             .debugFileLocation(debugFileLocation)
@@ -1117,7 +1118,7 @@ class ProcessExecutionTxServiceTest {
 
         Optional<ProcessDeletionInfos> processDeletionInfos = processExecutionTxService.deleteExecution(executionId);
         assertThat(processDeletionInfos.get()).usingRecursiveComparison()
-            .isEqualTo(new ProcessDeletionInfos(reportId, List.of(new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)), debugFileLocation));
+            .isEqualTo(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId, List.of(new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)), debugFileLocation));
 
         verify(executionRepository).findById(executionId);
         verify(executionRepository).delete(execution);
@@ -1243,6 +1244,7 @@ class ProcessExecutionTxServiceTest {
         UUID resultId = UUID.randomUUID();
         ProcessExecutionEntity executionWithTerminalStatus = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
+            .type(ProcessType.SECURITY_ANALYSIS.name())
             .reportId(reportId)
             .debugFileLocation("debug/file")
             .steps(new ArrayList<>(List.of(
@@ -1264,7 +1266,7 @@ class ProcessExecutionTxServiceTest {
 
         List<ProcessDeletionInfos> result = processExecutionTxService.deleteExpiredExecutions(deleteBefore);
 
-        assertThat(result).containsExactly(new ProcessDeletionInfos(reportId,
+        assertThat(result).containsExactly(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId,
             List.of(new ResultInfos(resultId, ResultType.SECURITY_ANALYSIS)), "debug/file"));
         verify(executionRepository).deleteAll(List.of(executionWithTerminalStatus));
     }

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
 import org.gridsuite.monitor.server.services.automaticprocessconfig.AutomaticProcessConfigService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -37,7 +38,7 @@ public class AutomaticProcessConfigController {
         this.automaticProcessConfigService = automaticProcessConfigService;
     }
 
-    @PutMapping(path = "/{processType}", consumes = MediaType.TEXT_PLAIN_VALUE)
+    @PutMapping(path = "/{processType}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Set the process config used by automatic executions")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Automatic process config was updated"),
@@ -46,8 +47,8 @@ public class AutomaticProcessConfigController {
     @PreAuthorize("true")
     public ResponseEntity<Void> updateAutomaticProcessConfig(
             @PathVariable @Parameter(description = "process type") ProcessType processType,
-            @RequestBody String configUuid) {
-        Optional<UUID> updated = automaticProcessConfigService.update(UUID.fromString(configUuid), processType, SecurityContextHolder.getContext().getAuthentication().getName());
+            @RequestBody AutomaticProcessConfigUpdateRequest request) {
+        Optional<UUID> updated = automaticProcessConfigService.update(request, processType, SecurityContextHolder.getContext().getAuthentication().getName());
         return updated.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 

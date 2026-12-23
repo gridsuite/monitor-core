@@ -8,7 +8,6 @@ package org.gridsuite.monitor.server.repositories;
 
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -27,7 +26,7 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
 
     List<ProcessExecutionEntity> findAllByScheduledAtBeforeAndRetainedFalse(Instant date);
 
-    List<ProcessExecutionEntity> findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(ProcessType type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
+    List<ProcessExecutionEntity> findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(String type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
 
-    Optional<ProcessExecutionEntity> findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(ProcessType type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
+    Optional<ProcessExecutionEntity> findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(String type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
 }

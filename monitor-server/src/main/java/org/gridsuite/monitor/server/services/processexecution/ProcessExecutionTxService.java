@@ -221,14 +221,14 @@ public class ProcessExecutionTxService {
 
         for (ProcessType processType : ProcessType.values()) {
             List<ProcessExecutionEntity> lastThreeCompletedProcessExecutions =
-                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
+                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
             Instant olderCompletedProcessExecutionDate = lastThreeCompletedProcessExecutions.stream()
                     .map(ProcessExecutionEntity::getScheduledAt)
                     .min(Instant::compareTo)
                     .orElse(null);
 
             Optional<ProcessExecutionEntity> lastFailedProcessExecution =
-                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
+                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
 
             if (!lastThreeCompletedProcessExecutions.isEmpty()) {
                 processExecutions.addAll(lastThreeCompletedProcessExecutions);

@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.server.dto.processexecution.CsvExportRequest;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
@@ -201,16 +202,16 @@ public class ProcessExecutionController {
         return execution.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @PutMapping(value = "/executions/{executionId}/retained")
-    @Operation(summary = "Update whether an execution is retained")
+    @PutMapping(value = "/executions/{executionId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Update an execution")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Execution retention was updated"),
+        @ApiResponse(responseCode = "200", description = "Execution was updated"),
         @ApiResponse(responseCode = "404", description = "execution id was not found")})
     @PreAuthorize("true")
-    public ResponseEntity<Void> updateExecutionRetained(
+    public ResponseEntity<Void> updateExecution(
             @Parameter(description = "Execution UUID") @PathVariable UUID executionId,
-            @RequestBody String retained) {
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, Boolean.parseBoolean(retained));
+            @RequestBody UpdateExecutionRequest request) {
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
         return updatedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 

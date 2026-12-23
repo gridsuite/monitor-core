@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.server.DisableCsrfTestConfiguration;
 import org.gridsuite.monitor.server.PropertyServerNameProvider;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -443,27 +444,29 @@ class ProcessExecutionControllerTest {
     @Test
     void updateExecutionRetainedReturnsOK() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(executionId));
+        UpdateExecutionRequest request = new UpdateExecutionRequest(true);
+        when(processExecutionService.updateExecution(executionId, request)).thenReturn(Optional.of(executionId));
 
-        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+        mockMvc.perform(put("/v1/executions/{executionId}", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(true)))
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, true);
+        verify(processExecutionService).updateExecution(executionId, request);
     }
 
     @Test
     void updateExecutionRetainedReturnsNotFound() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+        UpdateExecutionRequest request = new UpdateExecutionRequest(false);
+        when(processExecutionService.updateExecution(executionId, request)).thenReturn(Optional.empty());
 
-        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+        mockMvc.perform(put("/v1/executions/{executionId}", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(false)))
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isNotFound());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, false);
+        verify(processExecutionService).updateExecution(executionId, request);
     }
 
     @Test

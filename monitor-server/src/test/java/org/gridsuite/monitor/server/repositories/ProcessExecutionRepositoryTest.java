@@ -59,7 +59,7 @@ class ProcessExecutionRepositoryTest {
     void stepsShouldBeOrderedByStepOrder() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(UUID.randomUUID())
-                .type("SECURITY_ANALYSIS")
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(UUID.randomUUID())
                 .status(ProcessStatus.RUNNING)
                 .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -110,7 +110,7 @@ class ProcessExecutionRepositoryTest {
         UUID report1Uuid = UUID.randomUUID();
         ProcessExecutionEntity execution1 = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .caseUuid(case1Uuid)
             .status(ProcessStatus.COMPLETED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -128,7 +128,7 @@ class ProcessExecutionRepositoryTest {
         UUID report2Uuid = UUID.randomUUID();
         ProcessExecutionEntity execution2 = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
-            .type(ProcessType.LOADFLOW.name())
+            .type(ProcessType.LOADFLOW)
             .caseUuid(case2Uuid)
             .status(ProcessStatus.RUNNING)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -144,7 +144,7 @@ class ProcessExecutionRepositoryTest {
         UUID report3Uuid = UUID.randomUUID();
         ProcessExecutionEntity execution3 = ProcessExecutionEntity.builder()
             .id(UUID.randomUUID())
-            .type(ProcessType.SHORT_CIRCUIT.name())
+            .type(ProcessType.SHORT_CIRCUIT)
             .caseUuid(case3Uuid)
             .status(ProcessStatus.SCHEDULED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -163,7 +163,7 @@ class ProcessExecutionRepositoryTest {
         List<ProcessExecutionEntity> retrieved = executionRepository.findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
         assertThat(retrieved).hasSize(3);
 
-        assertThat(retrieved.get(0).getType()).isEqualTo(ProcessType.SECURITY_ANALYSIS.name());
+        assertThat(retrieved.get(0).getType()).isEqualTo(ProcessType.SECURITY_ANALYSIS);
         assertThat(retrieved.get(0).getCaseUuid()).isEqualTo(case1Uuid);
         assertThat(retrieved.get(0).getStatus()).isEqualTo(ProcessStatus.COMPLETED);
         assertThat(retrieved.get(0).getExecutionEnvName()).isEqualTo("env1");
@@ -173,7 +173,7 @@ class ProcessExecutionRepositoryTest {
         assertThat(retrieved.get(0).getReportId()).isEqualTo(report1Uuid);
         assertThat(retrieved.get(0).getUserId()).isEqualTo("user1");
 
-        assertThat(retrieved.get(1).getType()).isEqualTo(ProcessType.LOADFLOW.name());
+        assertThat(retrieved.get(1).getType()).isEqualTo(ProcessType.LOADFLOW);
         assertThat(retrieved.get(1).getCaseUuid()).isEqualTo(case2Uuid);
         assertThat(retrieved.get(1).getStatus()).isEqualTo(ProcessStatus.RUNNING);
         assertThat(retrieved.get(1).getExecutionEnvName()).isEqualTo("env2");
@@ -183,7 +183,7 @@ class ProcessExecutionRepositoryTest {
         assertThat(retrieved.get(1).getReportId()).isEqualTo(report2Uuid);
         assertThat(retrieved.get(1).getUserId()).isEqualTo("user2");
 
-        assertThat(retrieved.get(2).getType()).isEqualTo(ProcessType.SHORT_CIRCUIT.name());
+        assertThat(retrieved.get(2).getType()).isEqualTo(ProcessType.SHORT_CIRCUIT);
         assertThat(retrieved.get(2).getCaseUuid()).isEqualTo(case3Uuid);
         assertThat(retrieved.get(2).getStatus()).isEqualTo(ProcessStatus.SCHEDULED);
         assertThat(retrieved.get(2).getExecutionEnvName()).isEqualTo("env3");

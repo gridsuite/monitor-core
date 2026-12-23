@@ -203,7 +203,7 @@ public class ProcessExecutionService {
         return processExecutionTxService.updateExecutionRetained(executionId, request.retained())
             .map(execution -> {
                 frontendNotificationService.sendProcessUpdatedMessage(
-                    PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));
+                    PROCESS_EXECUTION_UPDATED, execution.id(), execution.type());
                 return execution.id();
             });
     }
@@ -294,8 +294,7 @@ public class ProcessExecutionService {
         ProcessStatus currentStatus = execution.status();
         return switch (currentStatus) {
             case SCHEDULED -> {
-                ProcessType processType = ProcessType.valueOf(execution.type());
-                updateExecutionStatus(executionId, processType,
+                updateExecutionStatus(executionId, execution.type(),
                     new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, Instant.now()));
                 workerNotificationService.sendProcessCancelMessage(executionId);
                 yield CancelProcessResult.CANCEL_REQUESTED;
@@ -303,7 +302,7 @@ public class ProcessExecutionService {
             case RUNNING -> {
                 processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
                 workerNotificationService.sendProcessCancelMessage(executionId);
-                frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.valueOf(execution.type()));
+                frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, execution.type());
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case CANCELED -> {

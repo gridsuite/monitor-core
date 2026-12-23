@@ -147,7 +147,7 @@ class ProcessExecutionServiceTest {
     void updateExecutionRetainedShouldDelegateAndNotify() {
         ProcessExecution execution = ProcessExecution.builder()
             .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .build();
         when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
 
@@ -503,7 +503,7 @@ class ProcessExecutionServiceTest {
     void getProcessExecutionsShouldDelegateToTxService() {
         ProcessExecution processExecution1 = ProcessExecution.builder()
                 .id(UUID.randomUUID())
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(ProcessStatus.RUNNING)
@@ -515,7 +515,7 @@ class ProcessExecutionServiceTest {
 
         ProcessExecution processExecution2 = ProcessExecution.builder()
                 .id(UUID.randomUUID())
-                .type(ProcessType.LOADFLOW.name())
+                .type(ProcessType.LOADFLOW)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(ProcessStatus.SCHEDULED)
@@ -542,7 +542,7 @@ class ProcessExecutionServiceTest {
     void getAutomaticProcessExecutionsShouldDelegateToTxService() {
         ProcessExecution execution = ProcessExecution.builder()
                 .id(UUID.randomUUID())
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(ProcessStatus.COMPLETED)
@@ -619,7 +619,7 @@ class ProcessExecutionServiceTest {
     private ProcessExecution buildExecution(ProcessStatus status) {
         return ProcessExecution.builder()
                 .id(executionId)
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(status)

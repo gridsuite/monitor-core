@@ -27,3 +27,6 @@ gridsuite:
       base-uri: http://localhost:5034
     directory-server:
       base-uri: http://localhost:5026
+    explore-server:
+      base-uri: http://localhost:5029
+

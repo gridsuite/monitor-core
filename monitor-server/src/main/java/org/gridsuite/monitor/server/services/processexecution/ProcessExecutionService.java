@@ -10,18 +10,24 @@ import com.powsybl.commons.PowsyblException;
 import lombok.extern.slf4j.Slf4j;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
+import org.gridsuite.monitor.commons.types.processconfig.ModificationInfo;
+import org.gridsuite.monitor.commons.types.processconfig.SecurityAnalysisConfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
+import org.gridsuite.monitor.server.clients.ExploreRestClient;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
+import org.gridsuite.monitor.server.error.MonitorServerBusinessErrorCode;
+import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
@@ -54,6 +60,7 @@ public class ProcessExecutionService {
     private final ProcessExecutionTxService processExecutionTxService;
     private final FrontendNotificationService frontendNotificationService;
     private final WorkerNotificationService workerNotificationService;
+    private final ExploreRestClient exploreRestClient;
     private final ReportRestClient reportRestClient;
     private final ResultService resultService;
     private final S3RestClient s3RestClient;
@@ -62,6 +69,7 @@ public class ProcessExecutionService {
     public ProcessExecutionService(ProcessExecutionTxService processExecutionTxService,
                                    FrontendNotificationService frontendNotificationService,
                                    WorkerNotificationService workerNotificationService,
+                                   ExploreRestClient exploreRestClient,
                                    ReportRestClient reportRestClient,
                                    ResultService resultService,
                                    S3RestClient s3RestClient,
@@ -69,6 +77,7 @@ public class ProcessExecutionService {
         this.processExecutionTxService = processExecutionTxService;
         this.frontendNotificationService = frontendNotificationService;
         this.workerNotificationService = workerNotificationService;
+        this.exploreRestClient = exploreRestClient;
         this.reportRestClient = reportRestClient;
         this.resultService = resultService;
         this.s3RestClient = s3RestClient;
@@ -318,5 +327,26 @@ public class ProcessExecutionService {
             }
             case COMPLETED, FAILED -> CancelProcessResult.NOT_CANCELLABLE;
         };
+    }
+
+    public Optional<UUID> createContingencyStudy(UUID executionId, UUID parentFolderId, String studyName) {
+        Optional<ProcessExecution> processExecution = processExecutionTxService.getExecution(executionId);
+        if (processExecution.isPresent()) {
+            UUID caseUuid = processExecution.get().caseUuid();
+            UUID processConfigId = processExecution.get().processConfigId();
+            Optional<PersistedProcessConfig> persistedProcessConfigOpt = processExecutionTxService.getProcessConfig(processConfigId);
+            if (persistedProcessConfigOpt.isEmpty()) {
+                throw new MonitorServerException(MonitorServerBusinessErrorCode.PROCESS_CONFIG_NOT_FOUND, "Process config not found for the execution");
+            }
+            if (persistedProcessConfigOpt.get().processConfig().processType() != ProcessType.SECURITY_ANALYSIS) {
+                throw new MonitorServerException(MonitorServerBusinessErrorCode.PROCESS_CONFIG_BAD_TYPE, "Process config type must be : " + ProcessType.SECURITY_ANALYSIS);
+            }
+            SecurityAnalysisConfig securityAnalysisConfig = (SecurityAnalysisConfig) persistedProcessConfigOpt.get().processConfig();
+            List<ModificationInfo> modificationInfos = securityAnalysisConfig.modifications();
+            UUID loadflowParametersUuid = securityAnalysisConfig.loadflowParametersUuid();
+            return Optional.of(exploreRestClient.createStudy(studyName, caseUuid, loadflowParametersUuid, parentFolderId, modificationInfos));
+
+        }
+        return Optional.empty();
     }
 }

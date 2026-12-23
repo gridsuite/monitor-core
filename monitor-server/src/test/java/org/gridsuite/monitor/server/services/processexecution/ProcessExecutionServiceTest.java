@@ -210,7 +210,7 @@ class ProcessExecutionServiceTest {
         verify(processExecutionTxService).clearResourceReferences(executionId);
 
         // Simulate delete: deleteExecution returns infos with null reportId and null debugFileLocation (already cleared)
-        ProcessDeletionInfos emptyInfos = new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), null, List.of(), null);
+        ProcessDeletionInfos emptyInfos = new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, null, List.of(), null);
         when(processExecutionTxService.deleteExecution(executionId)).thenReturn(Optional.of(emptyInfos));
         processExecutionService.deleteExecution(executionId);
 
@@ -378,7 +378,7 @@ class ProcessExecutionServiceTest {
         UUID resultId1 = UUID.randomUUID();
         UUID resultId2 = UUID.randomUUID();
         when(processExecutionTxService.deleteExecution(executionId))
-            .thenReturn(Optional.of(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId,
+            .thenReturn(Optional.of(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, reportId,
                     List.of(new ResultInfos(resultId1, ResultType.SECURITY_ANALYSIS), new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)),
                     debugFileLocation)));
 
@@ -400,9 +400,9 @@ class ProcessExecutionServiceTest {
         UUID report1 = UUID.randomUUID();
         UUID report2 = UUID.randomUUID();
         when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
-            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), report1, List.of(new ResultInfos(sa1, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1"),
-            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), report2, List.of(new ResultInfos(sa2, ResultType.SECURITY_ANALYSIS)), null),
-            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), null, List.of(), null)));
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, report1, List.of(new ResultInfos(sa1, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1"),
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, report2, List.of(new ResultInfos(sa2, ResultType.SECURITY_ANALYSIS)), null),
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, null, List.of(), null)));
 
         int purged = processExecutionService.purgeExpiredExecutions(date);
 
@@ -420,7 +420,7 @@ class ProcessExecutionServiceTest {
         UUID lf = UUID.randomUUID();
         UUID report = UUID.randomUUID();
         when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
-            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), report, List.of(new ResultInfos(sa, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1")));
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, report, List.of(new ResultInfos(sa, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1")));
         doThrow(new RuntimeException("sa failure")).when(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa));
         doThrow(new RuntimeException("report failure")).when(reportRestClient).deleteReports(List.of(report));
 

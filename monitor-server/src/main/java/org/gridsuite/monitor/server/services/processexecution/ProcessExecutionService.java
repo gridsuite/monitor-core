@@ -216,7 +216,7 @@ public class ProcessExecutionService {
         Optional<ProcessDeletionInfos> executionDeletionData = processExecutionTxService.deleteExecution(executionId);
         if (executionDeletionData.isPresent()) {
             cleanExecutions(List.of(executionDeletionData.get()));
-            frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, null, ProcessType.valueOf(executionDeletionData.get().type()));
+            frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, null, executionDeletionData.get().type());
             return Optional.of(executionId);
         }
         return Optional.empty();

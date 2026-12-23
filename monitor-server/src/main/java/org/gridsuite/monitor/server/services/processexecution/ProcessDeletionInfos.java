@@ -6,6 +6,7 @@
  */
 package org.gridsuite.monitor.server.services.processexecution;
 
+import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 
@@ -16,7 +17,7 @@ import java.util.UUID;
 /**
  * @author Kevin Le Saulnier <kevin.le-saulnier at rte-france.com>
  */
-public record ProcessDeletionInfos(String type, UUID reportId, List<ResultInfos> resultInfos, String debugLocationFile) {
+public record ProcessDeletionInfos(ProcessType type, UUID reportId, List<ResultInfos> resultInfos, String debugLocationFile) {
     public static ProcessDeletionInfos fromProcessExecutionEntity(ProcessExecutionEntity entity) {
         return new ProcessDeletionInfos(
             entity.getType(),

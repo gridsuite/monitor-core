@@ -32,6 +32,7 @@ public class ProcessExecutionEntity {
     private UUID id;
 
     @Column
+    @Enumerated(EnumType.STRING)
     private ProcessType type;
 
     @Column

@@ -8,7 +8,8 @@ package org.gridsuite.monitor.worker.server.clients;
 
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.shortcircuit.ShortCircuitAnalysisResult;
-import org.gridsuite.monitor.worker.server.dto.parameters.shortcircuit.ShortCircuitParametersInfos;
+import org.gridsuite.computation.dto.shortcircuit.EnrichedShortCircuitResult;
+import org.gridsuite.computation.dto.shortcircuit.PreparedShortCircuitParameters;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -34,15 +35,15 @@ public class ShortCircuitRestClient {
             .build();
     }
 
-    public ShortCircuitParametersInfos getParameters(UUID shortCircuitParametersUuid) {
+    public PreparedShortCircuitParameters getPreparedParameters(UUID shortCircuitParametersUuid) {
         if (shortCircuitParametersUuid == null) {
             throw new PowsyblException("Short circuit parameters UUID is null !!");
         }
 
         return restClient.get()
-            .uri("/parameters/{shortCircuitParametersUuid}", shortCircuitParametersUuid)
+            .uri("/parameters/{shortCircuitParametersUuid}/prepared", shortCircuitParametersUuid)
             .retrieve()
-            .body(ShortCircuitParametersInfos.class);
+            .body(PreparedShortCircuitParameters.class);
     }
 
     public void saveResult(UUID resultUuid, ShortCircuitAnalysisResult result) {
@@ -53,5 +54,15 @@ public class ShortCircuitRestClient {
             .body(result)
             .retrieve()
             .body(UUID.class);
+    }
+
+    public void saveEnrichedResult(UUID resultUuid, EnrichedShortCircuitResult result) {
+        Objects.requireNonNull(result);
+        restClient.post()
+            .uri("/results/{resultUuid}/enriched", resultUuid)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(result)
+            .retrieve()
+            .toBodilessEntity();
     }
 }

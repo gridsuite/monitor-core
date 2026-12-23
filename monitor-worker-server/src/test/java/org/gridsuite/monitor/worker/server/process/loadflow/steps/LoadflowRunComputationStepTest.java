@@ -12,12 +12,14 @@ import com.powsybl.loadflow.LoadFlow;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowRunParameters;
+import org.gridsuite.computation.dto.loadflow.EnrichedLoadFlowResult;
+import org.gridsuite.computation.dto.loadflow.PreparedLoadFlowParameters;
+import org.gridsuite.computation.loadflow.LoadFlowPostprocessor;
 import org.gridsuite.monitor.commons.types.processconfig.LoadFlowConfig;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.worker.server.clients.LoadFlowRestClient;
 import org.gridsuite.monitor.worker.server.core.context.ProcessStepExecutionContext;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
-import org.gridsuite.monitor.worker.server.dto.parameters.loadflow.LoadFlowParametersInfos;
 import org.gridsuite.monitor.worker.server.orchestrator.TaskManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,8 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -79,17 +83,19 @@ class LoadflowRunComputationStepTest {
     void executeRunLoadflowWithProvider() {
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
         Network network = mock(Network.class);
-        LoadFlowParametersInfos loadflowParametersInfos = LoadFlowParametersInfos.builder()
-            .provider("TEST_PROVIDER")
-            .commonParameters(new LoadFlowParameters())
-            .build();
+        PreparedLoadFlowParameters loadflowParameters = new PreparedLoadFlowParameters("TEST_PROVIDER",
+                new LoadFlowParameters().setTransformerVoltageControlOn(true));
 
         when(stepContext.getNetwork()).thenReturn(network);
-        when(loadFlowRestClient.getParameters(PARAMS_UUID)).thenReturn(loadflowParametersInfos);
-        when(loadFlowRestClient.saveResult(any(LoadFlowResult.class))).thenReturn(RESULT_UUID);
+        when(loadFlowRestClient.getPreparedParameters(PARAMS_UUID)).thenReturn(loadflowParameters);
+        when(loadFlowRestClient.saveEnrichedResult(any(EnrichedLoadFlowResult.class))).thenReturn(RESULT_UUID);
 
         LoadFlowResult loadFlowResult = mock(LoadFlowResult.class);
-        try (MockedStatic<LoadFlow> loadFlow = mockStatic(LoadFlow.class)) {
+        EnrichedLoadFlowResult enrichedResult = new EnrichedLoadFlowResult(loadFlowResult, List.of(), List.of(), List.of(), Map.of());
+        try (MockedStatic<LoadFlow> loadFlow = mockStatic(LoadFlow.class);
+             MockedStatic<LoadFlowPostprocessor> postprocessor = mockStatic(LoadFlowPostprocessor.class)) {
+            postprocessor.when(() -> LoadFlowPostprocessor.process(eq(loadFlowResult), eq(network),
+                    eq(loadflowParameters.parameters()), isNull(), isNull())).thenReturn(enrichedResult);
             LoadFlow.Runner runner = mock(LoadFlow.Runner.class);
             loadFlow.when(() -> LoadFlow.find("TEST_PROVIDER")).thenReturn(runner);
             when(runner.runAsync(any(), any(LoadFlowRunParameters.class)))
@@ -98,14 +104,15 @@ class LoadflowRunComputationStepTest {
             runComputationStep.execute(stepContext);
 
             verify(runner).runAsync(eq(network), argThat((LoadFlowRunParameters params) ->
-                    params.getLoadFlowParameters() == loadflowParametersInfos.getCommonParameters()));
+                    params.getLoadFlowParameters() == loadflowParameters.parameters()
+                            && !params.getLoadFlowParameters().isTransformerVoltageControlOn()));
         }
 
         String stepType = runComputationStep.getType().getName();
         assertEquals("RUN_LF_COMPUTATION", stepType);
 
-        verify(loadFlowRestClient).getParameters(PARAMS_UUID);
-        verify(loadFlowRestClient).saveResult(any(LoadFlowResult.class));
+        verify(loadFlowRestClient).getPreparedParameters(PARAMS_UUID);
+        verify(loadFlowRestClient).saveEnrichedResult(enrichedResult);
         verify(stepContext).setResultInfos(argThat(resultInfos ->
             resultInfos.resultUUID() != null &&
                 resultInfos.resultType() == ResultType.LOADFLOW
@@ -116,12 +123,13 @@ class LoadflowRunComputationStepTest {
     void executeRunLoadflowFailed() {
         Network network = mock(Network.class);
         when(stepContext.getNetwork()).thenReturn(network);
-        when(loadFlowRestClient.getParameters(any(UUID.class))).thenThrow(new RuntimeException());
+        when(loadFlowRestClient.getPreparedParameters(any(UUID.class))).thenThrow(new RuntimeException());
 
         assertThrows(RuntimeException.class,
             () -> runComputationStep.execute(stepContext));
 
         verify(loadFlowRestClient, never()).saveResult(any());
+        verify(loadFlowRestClient, never()).saveEnrichedResult(any());
         verify(stepContext, never()).setResultInfos(any());
     }
 
@@ -141,16 +149,15 @@ class LoadflowRunComputationStepTest {
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
         Network network = mock(Network.class);
         when(stepContext.getNetwork()).thenReturn(network);
-        when(loadFlowRestClient.getParameters(PARAMS_UUID)).thenReturn(LoadFlowParametersInfos.builder()
-            .provider("TEST_PROVIDER")
-            .commonParameters(new LoadFlowParameters())
-            .build());
+        when(loadFlowRestClient.getPreparedParameters(PARAMS_UUID)).thenReturn(
+                new PreparedLoadFlowParameters("TEST_PROVIDER", new LoadFlowParameters()));
         when(taskManager.runComputation(eq(executionId), any())).thenThrow(cancellation);
 
         assertSame(cancellation, assertThrows(cancellation.getClass(), () -> runComputationStep.execute(stepContext)));
 
         assertTrue(stepContext.getReportNode().getChildren().isEmpty());
         verify(loadFlowRestClient, never()).saveResult(any());
+        verify(loadFlowRestClient, never()).saveEnrichedResult(any());
         verify(stepContext, never()).setResultInfos(any());
     }
 }

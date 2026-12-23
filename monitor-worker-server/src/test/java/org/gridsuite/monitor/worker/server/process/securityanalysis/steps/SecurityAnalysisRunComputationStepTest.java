@@ -17,6 +17,7 @@ import com.powsybl.security.SecurityAnalysisReport;
 import com.powsybl.security.SecurityAnalysisResult;
 import com.powsybl.security.SecurityAnalysisRunParameters;
 import com.powsybl.security.results.PreContingencyResult;
+import org.gridsuite.actions.dto.evaluation.ContingencyInfos;
 import org.gridsuite.computation.dto.securityanalysis.EnrichedSecurityAnalysisResultDTO;
 import org.gridsuite.computation.dto.securityanalysis.LimitViolationEnrichmentDTO;
 import org.gridsuite.computation.utils.ComputationResultUtils;
@@ -36,9 +37,11 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import static com.powsybl.loadflow.LoadFlowResult.ComponentResult.Status.NO_CALCULATION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -72,6 +75,7 @@ class SecurityAnalysisRunComputationStepTest {
     private SecurityAnalysisConfig config;
 
     private SecurityAnalysisRunComputationStep runComputationStep;
+    private TaskManager taskManager;
     private UUID executionId;
 
     private static final UUID PARAMS_UUID = UUID.randomUUID();
@@ -79,7 +83,7 @@ class SecurityAnalysisRunComputationStepTest {
 
     @BeforeEach
     void setUp() {
-        TaskManager taskManager = new TaskManager();
+        taskManager = new TaskManager();
         executionId = UUID.randomUUID();
         taskManager.registerExecution(executionId);
         runComputationStep = new SecurityAnalysisRunComputationStep(
@@ -101,8 +105,10 @@ class SecurityAnalysisRunComputationStepTest {
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
         Network network = mock(Network.class);
         Contingency contingency = new Contingency("NHV1_NHV2_1", "NHV1_NHV2_1", List.of(new LineContingency("NHV1_NHV2_1")));
-        SecurityAnalysisInputData inputData = new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(contingency), "OpenLoadFlow");
+        ContingencyInfos contingencyInfo = new ContingencyInfos(contingency.getId(), contingency, Set.of("missing"), Set.of("disconnected"));
+        SecurityAnalysisInputData inputData = new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(contingencyInfo), "OpenLoadFlow", List.of());
         when(stepContext.getNetwork()).thenReturn(network);
+        when(stepContext.getProcessReportId()).thenReturn(UUID.randomUUID());
         when(securityAnalysisParametersService.buildSecurityAnalysisInputData(PARAMS_UUID, LOADFLOW_PARAMS_UUID, network))
             .thenReturn(inputData);
 
@@ -139,6 +145,7 @@ class SecurityAnalysisRunComputationStepTest {
 
         String stepType = runComputationStep.getType().getName();
         assertEquals("RUN_SA_COMPUTATION", stepType);
+        assertEquals(2, stepContext.getReportNode().getChildren().size());
 
         verify(securityAnalysisParametersService).buildSecurityAnalysisInputData(PARAMS_UUID, LOADFLOW_PARAMS_UUID, network);
         verify(securityAnalysisRestClient).saveResult(any(UUID.class), argThat(enrichedResult -> {
@@ -153,6 +160,42 @@ class SecurityAnalysisRunComputationStepTest {
                         resultInfos.resultUUID() != null &&
                         resultInfos.resultType() == ResultType.SECURITY_ANALYSIS
         ));
+    }
+
+    @Test
+    void savesNoCalculationResultWhenNoContingenciesResolve() {
+        Network network = mock(Network.class);
+        when(stepContext.getNetwork()).thenReturn(network);
+        when(stepContext.getProcessExecutionId()).thenReturn(executionId);
+        when(securityAnalysisParametersService.buildSecurityAnalysisInputData(PARAMS_UUID, LOADFLOW_PARAMS_UUID, network))
+                .thenReturn(new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(), "OpenLoadFlow", List.of()));
+
+        try (MockedStatic<SecurityAnalysis> securityAnalysis = mockStatic(SecurityAnalysis.class)) {
+            runComputationStep.execute(stepContext);
+
+            securityAnalysis.verifyNoInteractions();
+        }
+
+        verify(securityAnalysisRestClient).saveResult(any(UUID.class), argThat(enriched ->
+                enriched.getResult().getPreContingencyResult().getStatus() == NO_CALCULATION));
+        verify(stepContext).setResultInfos(any());
+        assertEquals(1, stepContext.getReportNode().getChildren().size());
+    }
+
+    @Test
+    void doesNotSaveEmptyResultWhenCancelledDuringParameterFetch() {
+        Network network = mock(Network.class);
+        when(stepContext.getNetwork()).thenReturn(network);
+        when(stepContext.getProcessExecutionId()).thenReturn(executionId);
+        when(securityAnalysisParametersService.buildSecurityAnalysisInputData(PARAMS_UUID, LOADFLOW_PARAMS_UUID, network))
+                .thenAnswer(invocation -> {
+                    taskManager.cancelTask(executionId);
+                    return new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(), "OpenLoadFlow", List.of());
+                });
+
+        assertThrows(ProcessCancelledException.class, () -> runComputationStep.execute(stepContext));
+        verify(securityAnalysisRestClient, never()).saveResult(any(), any());
+        verify(stepContext, never()).setResultInfos(any());
     }
 
     @Test
@@ -186,8 +229,11 @@ class SecurityAnalysisRunComputationStepTest {
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
         Network network = mock(Network.class);
         when(stepContext.getNetwork()).thenReturn(network);
+        Contingency contingency = new Contingency("c1", "c1", List.of(new LineContingency("c1")));
         when(securityAnalysisParametersService.buildSecurityAnalysisInputData(PARAMS_UUID, LOADFLOW_PARAMS_UUID, network))
-            .thenReturn(new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(), "OpenLoadFlow"));
+            .thenReturn(new SecurityAnalysisInputData(new SecurityAnalysisParameters(),
+                    List.of(new ContingencyInfos("c1", contingency, Collections.emptySet(), Collections.emptySet())),
+                    "OpenLoadFlow", List.of()));
         when(taskManager.runComputation(eq(executionId), any())).thenThrow(cancellation);
 
         assertSame(cancellation, assertThrows(cancellation.getClass(), () -> runComputationStep.execute(stepContext)));

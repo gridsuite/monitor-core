@@ -48,6 +48,6 @@ public class PccMinResultProvider implements ResultProvider {
 
     @Override
     public void deleteResults(List<UUID> resultIds) {
-
+        pccMinRestClient.deleteResults(resultIds);
     }
 }

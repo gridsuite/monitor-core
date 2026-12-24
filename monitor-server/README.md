@@ -83,6 +83,20 @@ Step statuses:
 
 Steps normally progress from `SCHEDULED` to `RUNNING`, then `COMPLETED` or `FAILED`. A step interrupted by cancellation is marked `CANCELED`; steps after an interrupted or failed step are marked `SKIPPED`. Step records are removed when the server processes the execution's `CANCELED` status.
 
+## Automatic Process Execution
+
+When a case is imported, the server can automatically trigger configured processes (Security Analysis, Load Flow ...).
+
+### Configuration
+
+Enable automatic execution by setting the case origin filter:
+
+```yaml
+monitor:
+  automatic-execution:
+    case-origin: 'default'  # Only trigger automatic execution when cases match this origin
+```
+
 ## Error Management
 
 Errors are handled with the existing GridSuite mechanism based on `AbstractBusinessExceptionHandler`.

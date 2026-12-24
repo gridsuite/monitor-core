@@ -8,10 +8,7 @@ package org.gridsuite.monitor.server.services.processexecution;
 
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
-import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
+import org.gridsuite.monitor.commons.types.processexecution.*;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
@@ -29,10 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -61,6 +55,7 @@ public class ProcessExecutionTxService {
     @Transactional
     public Optional<ProcessCreationResult> createExecution(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         UUID executionId,
@@ -80,6 +75,7 @@ public class ProcessExecutionTxService {
                 .id(executionId)
                 .type(persistedProcessConfig.processConfig().processType().name())
                 .caseUuid(caseUuid)
+                .caseName(caseName)
                 .processConfigId(persistedProcessConfig.id())
                 .status(ProcessStatus.SCHEDULED)
                 .triggerType(triggerType)
@@ -152,9 +148,7 @@ public class ProcessExecutionTxService {
     }
 
     private void markExecutionFailed(ProcessExecutionEntity execution, String failureMessage) {
-        if (execution.getStatus() == ProcessStatus.COMPLETED
-                || execution.getStatus() == ProcessStatus.CANCELED
-                || execution.getStatus() == ProcessStatus.FAILED) {
+        if (execution.getStatus() != null && execution.getStatus().isTerminal()) {
             // A dead-letter message must not overwrite an execution in terminal state
             // This can happen if an execution throws an exception that is then forwarded to the dead-letter queue,
             // but the execution was already marked as FAILED or CANCELED by the worker
@@ -222,6 +216,34 @@ public class ProcessExecutionTxService {
             .toList();
     }
 
+    public List<ProcessExecution> getAutomaticProcessExecutions() {
+        List<ProcessExecutionEntity> processExecutions = new ArrayList<>();
+
+        for (ProcessType processType : ProcessType.values()) {
+            List<ProcessExecutionEntity> lastThreeCompletedProcessExecutionsOrdered =
+                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
+
+            processExecutions.addAll(lastThreeCompletedProcessExecutionsOrdered);
+
+            Optional<ProcessExecutionEntity> lastFailedProcessExecution =
+                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
+            if (!lastThreeCompletedProcessExecutionsOrdered.isEmpty()) {
+                lastFailedProcessExecution = lastFailedProcessExecution
+                        .filter(failed ->
+                                failed.getScheduledAt().isAfter(lastThreeCompletedProcessExecutionsOrdered.getLast().getScheduledAt()));
+            }
+
+            lastFailedProcessExecution.ifPresent(processExecutions::add);
+        }
+
+        return processExecutions.stream()
+                .sorted(Comparator
+                        .comparing(ProcessExecutionEntity::getType)
+                        .thenComparing(ProcessExecutionEntity::getScheduledAt, Comparator.reverseOrder()))
+                .map(processExecutionMapper::toDto)
+                .toList();
+    }
+
     public Optional<ProcessExecution> getExecution(UUID executionId) {
         return processExecutionRepository.findById(executionId)
             .map(processExecutionMapper::toDto);
@@ -259,6 +281,19 @@ public class ProcessExecutionTxService {
         processExecutionRepository.delete(entity);
 
         return Optional.of(infos);
+    }
+
+    @Transactional
+    public List<ProcessDeletionInfos> deleteExpiredExecutions(Instant deleteBeforeDate) {
+        List<ProcessExecutionEntity> expiredExecutions =
+            processExecutionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBeforeDate).stream()
+                .filter(execution -> execution.getStatus() != null && execution.getStatus().isTerminal())
+                .toList();
+        List<ProcessDeletionInfos> infos = expiredExecutions.stream()
+            .map(ProcessDeletionInfos::fromProcessExecutionEntity)
+            .toList();
+        processExecutionRepository.deleteAll(expiredExecutions);
+        return infos;
     }
 
     @Transactional

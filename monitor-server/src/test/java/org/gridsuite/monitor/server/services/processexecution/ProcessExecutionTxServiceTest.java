@@ -74,6 +74,7 @@ class ProcessExecutionTxServiceTest {
 
     private SecurityAnalysisConfig securityAnalysisConfig;
     private UUID caseUuid;
+    private String caseName;
     private UUID executionId;
     private UUID reportId;
     private String debugFileLocation;
@@ -82,6 +83,7 @@ class ProcessExecutionTxServiceTest {
     @BeforeEach
     void setUp() {
         caseUuid = UUID.randomUUID();
+        caseName = "case";
         executionId = UUID.randomUUID();
         reportId = UUID.randomUUID();
         debugFileLocation = "debug/file/location";
@@ -99,7 +101,7 @@ class ProcessExecutionTxServiceTest {
         when(processConfigService.getProcessConfig(any(UUID.class))).thenReturn(Optional.of(new PersistedProcessConfig(UUID.randomUUID(), securityAnalysisConfig)));
 
         Optional<ProcessCreationResult> result = processExecutionTxService.createExecution(
-            caseUuid, userId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), true, ProcessExecutionTriggerType.AUTO
+            caseUuid, caseName, userId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), true, ProcessExecutionTriggerType.AUTO
         );
 
         assertThat(result).isNotEmpty();
@@ -108,6 +110,7 @@ class ProcessExecutionTxServiceTest {
                         execution.getId() != null &&
                         ProcessType.SECURITY_ANALYSIS.name().equals(execution.getType()) &&
                         caseUuid.equals(execution.getCaseUuid()) &&
+                        caseName.equals(execution.getCaseName()) &&
                         userId.equals(execution.getUserId()) &&
                         ProcessExecutionTriggerType.AUTO.equals(execution.getTriggerType()) &&
                         ProcessStatus.SCHEDULED.equals(execution.getStatus()) &&
@@ -774,6 +777,7 @@ class ProcessExecutionTxServiceTest {
     void getProcessExecutions() {
         UUID execution1Uuid = UUID.randomUUID();
         UUID case1Uuid = UUID.randomUUID();
+        String case1Name = "case1";
         UUID config1Uuid = UUID.randomUUID();
         UUID report1Uuid = UUID.randomUUID();
         Instant scheduledAt1 = Instant.now().minusSeconds(60);
@@ -783,6 +787,7 @@ class ProcessExecutionTxServiceTest {
             .id(execution1Uuid)
             .type(ProcessType.SECURITY_ANALYSIS.name())
             .caseUuid(case1Uuid)
+            .caseName(case1Name)
             .processConfigId(config1Uuid)
             .status(ProcessStatus.COMPLETED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -796,6 +801,7 @@ class ProcessExecutionTxServiceTest {
 
         UUID execution2Uuid = UUID.randomUUID();
         UUID case2Uuid = UUID.randomUUID();
+        String case2Name = "case2";
         UUID config2Uuid = UUID.randomUUID();
         UUID report2Uuid = UUID.randomUUID();
         Instant scheduledAt2 = Instant.now().minusSeconds(90);
@@ -804,6 +810,7 @@ class ProcessExecutionTxServiceTest {
             .id(execution2Uuid)
             .type(ProcessType.LOADFLOW.name())
             .caseUuid(case2Uuid)
+            .caseName(case2Name)
             .processConfigId(config2Uuid)
             .status(ProcessStatus.RUNNING)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -819,16 +826,136 @@ class ProcessExecutionTxServiceTest {
         List<ProcessExecution> result = processExecutionTxService.getProcessExecutions();
 
         ProcessExecution processExecution1 = new ProcessExecution(
-            execution1Uuid, ProcessType.SECURITY_ANALYSIS.name(), case1Uuid, config1Uuid, ProcessStatus.COMPLETED,
+            execution1Uuid, ProcessType.SECURITY_ANALYSIS.name(), case1Uuid, case1Name, config1Uuid, ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt1, startedAt1, completedAt1, report1Uuid, "user1", null, false, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
-            execution2Uuid, ProcessType.LOADFLOW.name(), case2Uuid, config2Uuid, ProcessStatus.RUNNING,
+            execution2Uuid, ProcessType.LOADFLOW.name(), case2Uuid, case2Name, config2Uuid, ProcessStatus.RUNNING,
             ProcessExecutionTriggerType.MANUAL, "env2", scheduledAt2, startedAt2, null, report2Uuid, "user2", null, false, false
         );
 
         assertThat(result).hasSize(2).containsExactly(processExecution2, processExecution1);
         verify(executionRepository).findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldReturnEmptyWhenThereAreNoExecutions() {
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldReturnFailedExecutionsWhenThereAreNoCompletedExecutions() {
+        ProcessExecutionEntity securityAnalysisFailure = buildAutomaticExecution(
+            ProcessType.SECURITY_ANALYSIS, ProcessStatus.FAILED, "2026-01-01T10:00:00Z");
+        ProcessExecutionEntity loadflowFailure = buildAutomaticExecution(
+            ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T11:00:00Z");
+
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(List.of());
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(securityAnalysisFailure));
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(List.of());
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(loadflowFailure));
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).extracting(ProcessExecution::id)
+            .containsExactly(loadflowFailure.getId(), securityAnalysisFailure.getId());
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldReturnCompletedExecutionsWhenThereAreNoFailures() {
+        List<ProcessExecutionEntity> securityAnalysisCompletions = List.of(
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T12:00:00Z"),
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T11:00:00Z"));
+        List<ProcessExecutionEntity> loadflowCompletions = List.of(
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T14:00:00Z"),
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T13:00:00Z"));
+
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(securityAnalysisCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.empty());
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(loadflowCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.empty());
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).extracting(ProcessExecution::id)
+            .containsExactly(
+                loadflowCompletions.get(0).getId(),
+                loadflowCompletions.get(1).getId(),
+                securityAnalysisCompletions.get(0).getId(),
+                securityAnalysisCompletions.get(1).getId());
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldKeepOnlyFailuresNewerThanOldestCompletedExecutionPerType() {
+        List<ProcessExecutionEntity> securityAnalysisCompletions = List.of(
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T12:00:00Z"),
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T11:00:00Z"),
+            buildAutomaticExecution(ProcessType.SECURITY_ANALYSIS, ProcessStatus.COMPLETED, "2026-01-01T10:00:00Z"));
+        ProcessExecutionEntity securityAnalysisFailure = buildAutomaticExecution(
+            ProcessType.SECURITY_ANALYSIS, ProcessStatus.FAILED, "2026-01-01T13:00:00Z");
+
+        List<ProcessExecutionEntity> loadflowCompletions = List.of(
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T16:00:00Z"),
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T15:00:00Z"),
+            buildAutomaticExecution(ProcessType.LOADFLOW, ProcessStatus.COMPLETED, "2026-01-01T14:00:00Z"));
+        ProcessExecutionEntity loadflowFailure = buildAutomaticExecution(
+            ProcessType.LOADFLOW, ProcessStatus.FAILED, "2026-01-01T13:00:00Z");
+
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(securityAnalysisCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.SECURITY_ANALYSIS.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(securityAnalysisFailure));
+        when(executionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED))
+            .thenReturn(loadflowCompletions);
+        when(executionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(
+            ProcessType.LOADFLOW.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED))
+            .thenReturn(Optional.of(loadflowFailure));
+
+        List<ProcessExecution> result = processExecutionTxService.getAutomaticProcessExecutions();
+
+        assertThat(result).extracting(ProcessExecution::id)
+            .containsExactly(
+                loadflowCompletions.get(0).getId(),
+                loadflowCompletions.get(1).getId(),
+                loadflowCompletions.get(2).getId(),
+                securityAnalysisFailure.getId(),
+                securityAnalysisCompletions.get(0).getId(),
+                securityAnalysisCompletions.get(1).getId(),
+                securityAnalysisCompletions.get(2).getId());
+    }
+
+    private ProcessExecutionEntity buildAutomaticExecution(ProcessType type, ProcessStatus status, String scheduledAt) {
+        return ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .type(type.name())
+            .caseUuid(caseUuid)
+            .processConfigId(UUID.randomUUID())
+            .status(status)
+            .triggerType(ProcessExecutionTriggerType.AUTO)
+            .scheduledAt(Instant.parse(scheduledAt))
+            .userId("Automatic")
+            .build();
     }
 
     @Test
@@ -843,6 +970,7 @@ class ProcessExecutionTxServiceTest {
             .id(executionUuid)
             .type(ProcessType.SECURITY_ANALYSIS.name())
             .caseUuid(caseUuid)
+            .caseName(caseName)
             .processConfigId(configUuid)
             .status(ProcessStatus.COMPLETED)
             .triggerType(ProcessExecutionTriggerType.MANUAL)
@@ -854,7 +982,7 @@ class ProcessExecutionTxServiceTest {
             .userId("user1")
             .build();
         ProcessExecution processExecution = new ProcessExecution(
-            executionUuid, ProcessType.SECURITY_ANALYSIS.name(), caseUuid, configUuid, ProcessStatus.COMPLETED,
+            executionUuid, ProcessType.SECURITY_ANALYSIS.name(), caseUuid, caseName, configUuid, ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.MANUAL, "env1", scheduledAt, startedAt, completedAt, reportUuid, "user1", null, false, false
         );
 
@@ -979,6 +1107,7 @@ class ProcessExecutionTxServiceTest {
             .build();
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
             .id(executionId)
+            .type(ProcessType.SECURITY_ANALYSIS.name())
             .reportId(reportId)
             .steps(List.of(step0, step1))
             .debugFileLocation(debugFileLocation)
@@ -989,7 +1118,7 @@ class ProcessExecutionTxServiceTest {
 
         Optional<ProcessDeletionInfos> processDeletionInfos = processExecutionTxService.deleteExecution(executionId);
         assertThat(processDeletionInfos.get()).usingRecursiveComparison()
-            .isEqualTo(new ProcessDeletionInfos(reportId, List.of(new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)), debugFileLocation));
+            .isEqualTo(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId, List.of(new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)), debugFileLocation));
 
         verify(executionRepository).findById(executionId);
         verify(executionRepository).delete(execution);
@@ -1107,5 +1236,47 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getSteps()).isEmpty();
         verify(executionRepository).findById(executionId);
         verify(executionRepository).save(execution);
+    }
+
+    @Test
+    void deleteExpiredExecutionsShouldDeleteTerminalStatusOnlyAndReturnInfos() {
+        Instant deleteBefore = Instant.now();
+        UUID resultId = UUID.randomUUID();
+        ProcessExecutionEntity executionWithTerminalStatus = ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .reportId(reportId)
+            .debugFileLocation("debug/file")
+            .steps(new ArrayList<>(List.of(
+                ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
+                    .resultId(resultId).resultType(ResultType.SECURITY_ANALYSIS).build())))
+            .status(ProcessStatus.COMPLETED)
+            .build();
+        ProcessExecutionEntity executionWithOtherStatus = ProcessExecutionEntity.builder()
+            .id(UUID.randomUUID())
+            .reportId(UUID.randomUUID())
+            .debugFileLocation("debug/file2")
+            .steps(new ArrayList<>(List.of(
+                ProcessExecutionStepEntity.builder().id(UUID.randomUUID())
+                    .resultId(resultId).resultType(ResultType.LOADFLOW).build())))
+            .status(ProcessStatus.RUNNING)
+            .build();
+        List<ProcessExecutionEntity> expired = List.of(executionWithTerminalStatus, executionWithOtherStatus);
+        when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(expired);
+
+        List<ProcessDeletionInfos> result = processExecutionTxService.deleteExpiredExecutions(deleteBefore);
+
+        assertThat(result).containsExactly(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS.name(), reportId,
+            List.of(new ResultInfos(resultId, ResultType.SECURITY_ANALYSIS)), "debug/file"));
+        verify(executionRepository).deleteAll(List.of(executionWithTerminalStatus));
+    }
+
+    @Test
+    void deleteExpiredExecutionsShouldReturnEmptyWhenNoneExpired() {
+        Instant deleteBefore = Instant.now();
+        when(executionRepository.findAllByScheduledAtBeforeAndRetainedFalse(deleteBefore)).thenReturn(List.of());
+
+        assertThat(processExecutionTxService.deleteExpiredExecutions(deleteBefore)).isEmpty();
+        verify(executionRepository).deleteAll(List.of());
     }
 }

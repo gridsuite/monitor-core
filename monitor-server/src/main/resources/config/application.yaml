@@ -1,9 +1,12 @@
 spring:
   application:
     name: monitor-server
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   cloud:
     function:
-      definition: consumeMonitorWorkerUpdate;consumeAutomaticExecution;consumeSecurityAnalysisRunDlq;consumeLoadFlowRunDlq;consumeShortCircuitRunDlq;consumePccMinRunDlq
+      definition: consumeMonitorWorkerUpdate;consumeAutomaticExecution;consumeSecurityAnalysisRunDlq;consumeLoadFlowRunDlq;consumeShortCircuitRunDlq;consumeCaseImported;consumePccMinRunDlq
     stream:
       bindings:
         publishRunSecurityAnalysis-out-0:
@@ -35,6 +38,9 @@ spring:
         consumeShortCircuitRunDlq-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.shortcircuit.run.dlx
           group: dlq
+        consumeCaseImported-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}caseimport.imported
+          group: monitorCaseImportGroup
         consumePccMinRunDlq-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.pccmin.run.dlx
           group: dlq
@@ -42,13 +48,17 @@ spring:
 
 monitor:
   automatic-execution:
-    interval: PT30M
-    case-uuid: 'f0d7fc6c-058d-4d77-b954-4b0f630eaa5b'
+    case-origin: 'default'
+  process-execution:
+    purge:
+      cron: 0 0 3 * * ?
+      retention-days: 90
 
 powsybl-ws:
   autoconfigure:
     authorization-system:
       enable: true
+      directory-server-base-uri: ${gridsuite.services.directory-server.base-uri:http://directory-server/}
   database:
     queryBegin: '&'
     customQuery: ${powsybl-ws.database.customQueryBegin}reWriteBatchedInserts=true

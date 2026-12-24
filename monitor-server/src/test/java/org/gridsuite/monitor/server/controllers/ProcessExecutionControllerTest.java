@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.server.DisableCsrfTestConfiguration;
 import org.gridsuite.monitor.server.PropertyServerNameProvider;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -33,7 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -80,6 +81,7 @@ class ProcessExecutionControllerTest {
     @NullSource
     void executeProcessShouldReturnExecutionId(Boolean isDebug) throws Exception {
         UUID caseUuid = UUID.randomUUID();
+        String caseName = "case1";
         UUID parametersUuid = UUID.randomUUID();
         UUID modificationUuid = UUID.randomUUID();
         UUID executionId = UUID.randomUUID();
@@ -96,11 +98,12 @@ class ProcessExecutionControllerTest {
         boolean expectedDebugValue = Boolean.TRUE.equals(isDebug);
 
         when(processConfigService.getProcessConfig(processConfigUuid)).thenReturn(Optional.of(persistedProcessConfig));
-        when(processExecutionService.executeProcess(any(UUID.class), any(String.class), any(UUID.class), eq(expectedDebugValue), eq(ProcessExecutionTriggerType.MANUAL)))
+        when(processExecutionService.executeProcess(any(UUID.class), any(String.class), any(String.class), any(UUID.class), eq(expectedDebugValue), eq(ProcessExecutionTriggerType.MANUAL)))
                 .thenReturn(Optional.of(executionId));
 
         MockHttpServletRequestBuilder request = post("/v1/execute")
             .param("caseUuid", caseUuid.toString())
+            .param("caseName", caseName)
             .param("processConfigUuid", processConfigUuid.toString());
 
         if (isDebug != null) {
@@ -112,7 +115,7 @@ class ProcessExecutionControllerTest {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$").value(executionId.toString()));
 
-        verify(processExecutionService).executeProcess(eq(caseUuid), any(String.class), any(UUID.class), eq(expectedDebugValue), eq(ProcessExecutionTriggerType.MANUAL));
+        verify(processExecutionService).executeProcess(eq(caseUuid), eq(caseName), any(String.class), any(UUID.class), eq(expectedDebugValue), eq(ProcessExecutionTriggerType.MANUAL));
     }
 
     @Test
@@ -156,18 +159,20 @@ class ProcessExecutionControllerTest {
     @WithMockUser(username = "user1")
     void executeProcessWithConfigNotFoundShouldReturnError() throws Exception {
         UUID caseUuid = UUID.randomUUID();
+        String caseName = "case1";
         UUID processConfigUuid = UUID.randomUUID();
 
-        when(processExecutionService.executeProcess(caseUuid, "user1", processConfigUuid, false, ProcessExecutionTriggerType.MANUAL)).thenReturn(Optional.empty());
+        when(processExecutionService.executeProcess(caseUuid, caseName, "user1", processConfigUuid, false, ProcessExecutionTriggerType.MANUAL)).thenReturn(Optional.empty());
 
         MockHttpServletRequestBuilder request = post("/v1/execute")
             .param("caseUuid", caseUuid.toString())
+            .param("caseName", caseName)
             .param("processConfigUuid", processConfigUuid.toString());
 
         mockMvc.perform(request)
             .andExpect(status().isNotFound());
 
-        verify(processExecutionService).executeProcess(caseUuid, "user1", processConfigUuid, false, ProcessExecutionTriggerType.MANUAL);
+        verify(processExecutionService).executeProcess(caseUuid, caseName, "user1", processConfigUuid, false, ProcessExecutionTriggerType.MANUAL);
     }
 
     @Test
@@ -283,17 +288,17 @@ class ProcessExecutionControllerTest {
     @Test
     void getProcessExecutions() throws Exception {
         ProcessExecution processExecution1 = new ProcessExecution(
-            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.COMPLETED,
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case1", UUID.randomUUID(), ProcessStatus.COMPLETED,
             ProcessExecutionTriggerType.MANUAL, "env1", Instant.now().minusSeconds(80), Instant.now().minusSeconds(60),
             Instant.now().minusSeconds(30), UUID.randomUUID(), "user1", "user1", false, false
         );
         ProcessExecution processExecution2 = new ProcessExecution(
-            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.FAILED,
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case2", UUID.randomUUID(), ProcessStatus.FAILED,
             ProcessExecutionTriggerType.MANUAL, "env2", Instant.now().minusSeconds(70), Instant.now().minusSeconds(50), null,
             UUID.randomUUID(), "user2", "user2", false, false
         );
         ProcessExecution processExecution3 = new ProcessExecution(
-            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), UUID.randomUUID(), ProcessStatus.RUNNING,
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case3", UUID.randomUUID(), ProcessStatus.RUNNING,
             ProcessExecutionTriggerType.MANUAL, "env3", Instant.now().minusSeconds(50), Instant.now().minusSeconds(40), null,
             UUID.randomUUID(), "user3", "user3", false, false
         );
@@ -310,6 +315,31 @@ class ProcessExecutionControllerTest {
             .andExpect(content().json(objectMapper.writeValueAsString(processExecutionList)));
 
         verify(processExecutionService).getProcessExecutions();
+    }
+
+    @Test
+    void getAutomaticProcessExecutions() throws Exception {
+        ProcessExecution processExecution1 = new ProcessExecution(
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case1", UUID.randomUUID(), ProcessStatus.COMPLETED,
+            ProcessExecutionTriggerType.AUTO, "env1", Instant.now().minusSeconds(80), Instant.now().minusSeconds(60),
+            Instant.now().minusSeconds(30), UUID.randomUUID(), "Automatic", "Automatic", false, false
+        );
+        ProcessExecution processExecution2 = new ProcessExecution(
+            UUID.randomUUID(), ProcessType.SECURITY_ANALYSIS.name(), UUID.randomUUID(), "case2", UUID.randomUUID(), ProcessStatus.FAILED,
+            ProcessExecutionTriggerType.AUTO, "env2", Instant.now().minusSeconds(70), Instant.now().minusSeconds(50), null,
+            UUID.randomUUID(), "Automatic", "Automatic", false, false
+        );
+        List<ProcessExecution> processExecutionList = List.of(processExecution1, processExecution2);
+
+        when(processExecutionService.getAutomaticProcessExecutions()).thenReturn(processExecutionList);
+
+        mockMvc.perform(get("/v1/automatic-executions").accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(content().json(objectMapper.writeValueAsString(processExecutionList)));
+
+        verify(processExecutionService).getAutomaticProcessExecutions();
     }
 
     @Test
@@ -414,27 +444,29 @@ class ProcessExecutionControllerTest {
     @Test
     void updateExecutionRetainedReturnsOK() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(executionId));
+        UpdateExecutionRequest request = new UpdateExecutionRequest(true);
+        when(processExecutionService.updateExecution(executionId, request)).thenReturn(Optional.of(executionId));
 
-        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+        mockMvc.perform(put("/v1/executions/{executionId}", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(true)))
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, true);
+        verify(processExecutionService).updateExecution(executionId, request);
     }
 
     @Test
     void updateExecutionRetainedReturnsNotFound() throws Exception {
         UUID executionId = UUID.randomUUID();
-        when(processExecutionService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
+        UpdateExecutionRequest request = new UpdateExecutionRequest(false);
+        when(processExecutionService.updateExecution(executionId, request)).thenReturn(Optional.empty());
 
-        mockMvc.perform(put("/v1/executions/{executionId}/retained", executionId)
+        mockMvc.perform(put("/v1/executions/{executionId}", executionId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(false)))
+                .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isNotFound());
 
-        verify(processExecutionService).updateExecutionRetained(executionId, false);
+        verify(processExecutionService).updateExecution(executionId, request);
     }
 
     @Test

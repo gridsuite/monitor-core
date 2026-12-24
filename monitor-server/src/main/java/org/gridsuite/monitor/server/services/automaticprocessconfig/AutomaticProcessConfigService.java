@@ -9,7 +9,8 @@ package org.gridsuite.monitor.server.services.automaticprocessconfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.clients.DirectoryRestClient;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
-import org.gridsuite.monitor.server.messaging.NotificationService;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
+import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.springframework.stereotype.Service;
 
@@ -23,23 +24,23 @@ import java.util.stream.Collectors;
 public class AutomaticProcessConfigService {
     private final AutomaticProcessConfigTxService automaticProcessConfigTxService;
     private final DirectoryRestClient directoryRestClient;
-    private final NotificationService notificationService;
+    private final FrontendNotificationService frontendNotificationService;
     private final UserIdentityService userIdentityService;
 
     public AutomaticProcessConfigService(AutomaticProcessConfigTxService automaticProcessConfigTxService,
                                          DirectoryRestClient directoryRestClient,
-                                         NotificationService notificationService,
+                                         FrontendNotificationService frontendNotificationService,
                                          UserIdentityService userIdentityService) {
         this.automaticProcessConfigTxService = automaticProcessConfigTxService;
         this.directoryRestClient = directoryRestClient;
-        this.notificationService = notificationService;
+        this.frontendNotificationService = frontendNotificationService;
         this.userIdentityService = userIdentityService;
     }
 
-    public Optional<UUID> update(UUID configUuid, ProcessType processType, String user) {
-        Optional<UUID> result = automaticProcessConfigTxService.update(configUuid, processType, user);
+    public Optional<UUID> update(AutomaticProcessConfigUpdateRequest request, ProcessType processType, String user) {
+        Optional<UUID> result = automaticProcessConfigTxService.update(request, processType, user);
         if (result.isPresent()) {
-            notificationService.sendAutomaticProcessConfigUpdateMessage();
+            frontendNotificationService.sendAutomaticProcessConfigUpdateMessage();
         }
         return result;
     }

@@ -36,6 +36,7 @@ class AutomaticProcessExecutionServiceTest {
     @Test
     void launchesEachConfiguredProcessWithAutomaticUser() {
         UUID caseUuid = UUID.randomUUID();
+        String caseName = "case";
         UUID securityConfigUuid = UUID.randomUUID();
         UUID shortCircuitConfigUuid = UUID.randomUUID();
         UUID loadflowConfigUuid = UUID.randomUUID();
@@ -44,16 +45,17 @@ class AutomaticProcessExecutionServiceTest {
         when(automaticProcessConfigService.get(ProcessType.LOADFLOW)).thenReturn(Optional.of(loadflowConfigUuid));
         AutomaticProcessExecutionService service = new AutomaticProcessExecutionService(automaticProcessConfigService, processExecutionService);
 
-        service.executeAutomaticProcesses(caseUuid);
+        service.executeAutomaticProcesses(caseUuid, caseName);
 
-        verify(processExecutionService).executeProcess(caseUuid, automaticUserId, securityConfigUuid, false, ProcessExecutionTriggerType.AUTO);
-        verify(processExecutionService).executeProcess(caseUuid, automaticUserId, shortCircuitConfigUuid, false, ProcessExecutionTriggerType.AUTO);
-        verify(processExecutionService).executeProcess(caseUuid, automaticUserId, loadflowConfigUuid, false, ProcessExecutionTriggerType.AUTO);
+        verify(processExecutionService).executeProcess(caseUuid, caseName, automaticUserId, securityConfigUuid, false, ProcessExecutionTriggerType.AUTO);
+        verify(processExecutionService).executeProcess(caseUuid, caseName, automaticUserId, shortCircuitConfigUuid, false, ProcessExecutionTriggerType.AUTO);
+        verify(processExecutionService).executeProcess(caseUuid, caseName, automaticUserId, loadflowConfigUuid, false, ProcessExecutionTriggerType.AUTO);
     }
 
     @Test
     void missingConfigDoesNotPreventOtherProcessesFromLaunching() {
         UUID caseUuid = UUID.randomUUID();
+        String caseName = "case";
         UUID securityConfigUuid = UUID.randomUUID();
         UUID loadflowConfigUuid = UUID.randomUUID();
         when(automaticProcessConfigService.get(ProcessType.SECURITY_ANALYSIS)).thenReturn(Optional.of(securityConfigUuid));
@@ -61,9 +63,9 @@ class AutomaticProcessExecutionServiceTest {
         when(automaticProcessConfigService.get(ProcessType.LOADFLOW)).thenReturn(Optional.of(loadflowConfigUuid));
         AutomaticProcessExecutionService service = new AutomaticProcessExecutionService(automaticProcessConfigService, processExecutionService);
 
-        service.executeAutomaticProcesses(caseUuid);
+        service.executeAutomaticProcesses(caseUuid, caseName);
 
-        verify(processExecutionService).executeProcess(caseUuid, automaticUserId, securityConfigUuid, false, ProcessExecutionTriggerType.AUTO);
-        verify(processExecutionService).executeProcess(caseUuid, automaticUserId, loadflowConfigUuid, false, ProcessExecutionTriggerType.AUTO);
+        verify(processExecutionService).executeProcess(caseUuid, caseName, automaticUserId, securityConfigUuid, false, ProcessExecutionTriggerType.AUTO);
+        verify(processExecutionService).executeProcess(caseUuid, caseName, automaticUserId, loadflowConfigUuid, false, ProcessExecutionTriggerType.AUTO);
     }
 }

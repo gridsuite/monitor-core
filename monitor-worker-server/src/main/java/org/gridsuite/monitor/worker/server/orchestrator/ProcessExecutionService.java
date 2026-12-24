@@ -135,7 +135,7 @@ public class ProcessExecutionService implements ProcessExecutor {
             status,
             context.getExecutionEnvName(),
             status == ProcessStatus.RUNNING ? Instant.now() : null,
-            status == ProcessStatus.COMPLETED || status == ProcessStatus.FAILED || status == ProcessStatus.CANCELED ? Instant.now() : null
+            status.isTerminal() ? Instant.now() : null
         );
 
         notificationService.updateExecutionStatus(context.getExecutionId(), context.getConfig().processType(), processExecutionStatusUpdate);

@@ -29,6 +29,10 @@ public enum ProcessStatus {
         CANCELING, Set.of(CANCELED, COMPLETED, FAILED)
     );
 
+    public boolean isTerminal() {
+        return this == COMPLETED || this == FAILED || this == CANCELED;
+    }
+
     /**
      * @return true if moving from this status to the target status is an allowed transition.
      * A status without any allowed transition is a final status.

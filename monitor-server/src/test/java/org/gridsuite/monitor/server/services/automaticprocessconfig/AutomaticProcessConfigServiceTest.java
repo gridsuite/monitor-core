@@ -9,7 +9,8 @@ package org.gridsuite.monitor.server.services.automaticprocessconfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.clients.DirectoryRestClient;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
-import org.gridsuite.monitor.server.messaging.NotificationService;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
+import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class AutomaticProcessConfigServiceTest {
     private DirectoryRestClient directoryRestClient;
 
     @Mock
-    private NotificationService notificationService;
+    private FrontendNotificationService frontendNotificationService;
 
     @Mock
     private UserIdentityService userIdentityService;
@@ -51,19 +52,20 @@ class AutomaticProcessConfigServiceTest {
 
     @BeforeEach
     void setUp() {
-        automaticProcessConfigService = new AutomaticProcessConfigService(automaticProcessConfigTxService, directoryRestClient, notificationService, userIdentityService);
+        automaticProcessConfigService = new AutomaticProcessConfigService(automaticProcessConfigTxService, directoryRestClient, frontendNotificationService, userIdentityService);
     }
 
     @Test
     void update() {
         UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
         Optional<UUID> expected = Optional.of(configUuid);
-        when(automaticProcessConfigTxService.update(configUuid, ProcessType.LOADFLOW, "admin")).thenReturn(expected);
+        when(automaticProcessConfigTxService.update(request, ProcessType.LOADFLOW, "admin")).thenReturn(expected);
 
-        assertThat(automaticProcessConfigService.update(configUuid, ProcessType.LOADFLOW, "admin")).isEqualTo(expected);
+        assertThat(automaticProcessConfigService.update(request, ProcessType.LOADFLOW, "admin")).isEqualTo(expected);
 
-        verify(automaticProcessConfigTxService).update(configUuid, ProcessType.LOADFLOW, "admin");
-        verify(notificationService).sendAutomaticProcessConfigUpdateMessage();
+        verify(automaticProcessConfigTxService).update(request, ProcessType.LOADFLOW, "admin");
+        verify(frontendNotificationService).sendAutomaticProcessConfigUpdateMessage();
     }
 
     @Test

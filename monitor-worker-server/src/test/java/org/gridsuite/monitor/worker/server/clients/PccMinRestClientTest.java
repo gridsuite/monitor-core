@@ -6,8 +6,10 @@
  */
 package org.gridsuite.monitor.worker.server.clients;
 
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.shortcircuit.FaultResult;
 import org.gridsuite.monitor.worker.server.config.MonitorWorkerConfig;
+import org.gridsuite.monitor.worker.server.dto.parameters.pccmin.PccminParametersInfos;
 import org.gridsuite.powsybl.extras.scpmin.api.dto.ScpMinResult;
 import org.gridsuite.powsybl.extras.scpmin.api.dto.SingleScpMinResult;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +27,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -81,6 +84,43 @@ class PccMinRestClientTest {
             .andRespond(MockRestResponseCreators.withServerError());
 
         assertThatThrownBy(() -> pccMinRestClient.saveResult(RESULT_UUID, RESULT))
+            .isInstanceOf(HttpServerErrorException.InternalServerError.class);
+    }
+
+    @Test
+    void getParametersShouldThrowWhenUuidIsNull() {
+        assertThatThrownBy(() -> pccMinRestClient.getParameters(null))
+            .isInstanceOf(PowsyblException.class)
+            .hasMessageContaining("PCC MIN parameters UUID is null");
+    }
+
+    @Test
+    void getParametersSuccess() {
+        UUID parametersUuid = UUID.randomUUID();
+        UUID filterUuid = UUID.randomUUID();
+        server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
+            .andExpect(MockRestRequestMatchers.requestTo("http://pcc-min-server/v1/parameters/" + parametersUuid))
+            .andRespond(MockRestResponseCreators.withSuccess("""
+                {
+                    "uuid": "%s",
+                    "filters": ["%s"]
+                }
+                """.formatted(parametersUuid, filterUuid), MediaType.APPLICATION_JSON));
+
+        PccminParametersInfos result = pccMinRestClient.getParameters(parametersUuid);
+
+        assertThat(result.uuid()).isEqualTo(parametersUuid);
+        assertThat(result.filters()).containsExactly(filterUuid);
+    }
+
+    @Test
+    void getParametersFailed() {
+        UUID parametersUuid = UUID.randomUUID();
+        server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
+            .andExpect(MockRestRequestMatchers.requestTo("http://pcc-min-server/v1/parameters/" + parametersUuid))
+            .andRespond(MockRestResponseCreators.withServerError());
+
+        assertThatThrownBy(() -> pccMinRestClient.getParameters(parametersUuid))
             .isInstanceOf(HttpServerErrorException.InternalServerError.class);
     }
 }

@@ -123,7 +123,7 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
 
         if (busesIds.isEmpty()) {
             logNoVoltageLevelBuses(context);
-            saveScpMinResult(context, new ScpMinResult(List.of(), FaultResult.Status.SUCCESS));
+            saveScpMinResult(context, new ScpMinResult(List.of(), FaultResult.Status.FAILURE));
             return;
         }
 
@@ -135,9 +135,6 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
                         shortCircuitParameters,
                         LocalComputationManager.getDefault(),
                         context.getReportNode()));
-        if (scpMinResult.getStatus() != FaultResult.Status.SUCCESS) {
-            throw new PowsyblException("SCP-min computation failed with status " + scpMinResult.getStatus());
-        }
 
         saveScpMinResult(context, scpMinResult);
     }

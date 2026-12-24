@@ -6,18 +6,15 @@
  */
 package org.gridsuite.monitor.worker.server.clients;
 
-import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.actions.FilterProvider;
 import org.gridsuite.filter.Filter;
 import org.gridsuite.filter.dto.AbstractFilter;
-import org.gridsuite.filter.dto.identifierlistfilter.IdentifiableAttributes;
 import org.gridsuite.modification.context.dto.FilterWithDistributionKeys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

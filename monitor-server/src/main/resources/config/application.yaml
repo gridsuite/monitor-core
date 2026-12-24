@@ -6,7 +6,7 @@ spring:
       preferred-json-mapper: jackson2
   cloud:
     function:
-      definition: consumeMonitorWorkerUpdate;consumeAutomaticExecution;consumeSecurityAnalysisRunDlq;consumeLoadFlowRunDlq;consumeShortCircuitRunDlq;consumeCaseImported;consumePccMinRunDlq
+      definition: consumeMonitorWorkerUpdate;consumeSecurityAnalysisRunDlq;consumeLoadFlowRunDlq;consumeShortCircuitRunDlq;consumeCaseImported;consumePccMinRunDlq
     stream:
       bindings:
         publishRunSecurityAnalysis-out-0:
@@ -21,14 +21,9 @@ spring:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.update
         publishProcessCancel-out-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.cancel
-        publishAutomaticExecution-out-0:
-          destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.automatic-execution
         consumeMonitorWorkerUpdate-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.worker.update
           group: monitorWorkerUpdateGroup
-        consumeAutomaticExecution-in-0:
-          destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.automatic-execution
-          group: monitorAutomaticExecutionGroup
         consumeSecurityAnalysisRunDlq-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.securityanalysis.run.dlx
           group: dlq
@@ -44,7 +39,7 @@ spring:
         consumePccMinRunDlq-in-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}monitor.process.pccmin.run.dlx
           group: dlq
-      output-bindings: publishRunSecurityAnalysis-out-0;publishRunLoadFlow-out-0;publishRunShortCircuit-out-0;publishRunPccMin-out-0;publishMonitorUpdate-out-0;publishAutomaticExecution-out-0
+      output-bindings: publishRunSecurityAnalysis-out-0;publishRunLoadFlow-out-0;publishRunShortCircuit-out-0;publishRunPccMin-out-0;publishMonitorUpdate-out-0
 
 monitor:
   automatic-execution:

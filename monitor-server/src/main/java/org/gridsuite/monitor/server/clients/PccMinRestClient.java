@@ -9,7 +9,6 @@ package org.gridsuite.monitor.server.clients;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.monitor.server.dto.processexecution.CsvExportRequest;
-import org.gridsuite.monitor.server.dto.processexecution.PccMinCsvInfos;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -93,4 +92,9 @@ public class PccMinRestClient {
                 .retrieve()
                 .toBodilessEntity();
     }
+
+    private record PccMinCsvInfos(
+        List<String> csvHeaders,
+        String language
+    ) { }
 }

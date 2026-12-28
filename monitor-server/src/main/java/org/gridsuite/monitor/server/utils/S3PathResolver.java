@@ -6,6 +6,7 @@
  */
 package org.gridsuite.monitor.server.utils;
 
+import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -28,8 +29,8 @@ public final class S3PathResolver {
      * @param executionId
      * @return {executionEnvName}_debug/process/{processType}/{executionId}
      */
-    public String toDebugLocation(String processType, UUID executionId) {
+    public String toDebugLocation(ProcessType processType, UUID executionId) {
         String s3Delimiter = "/";
-        return String.join(s3Delimiter, s3RootPath, "process", processType, executionId.toString());
+        return String.join(s3Delimiter, s3RootPath, "process", processType.name(), executionId.toString());
     }
 }

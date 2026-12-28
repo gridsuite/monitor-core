@@ -68,12 +68,12 @@ public class ProcessExecutionTxService {
             PersistedProcessConfig persistedProcessConfig = persistedProcessConfigOpt.get();
 
             String debugFileLocation = isDebug
-                ? s3PathResolver.toDebugLocation(persistedProcessConfig.processConfig().processType().name(), executionId)
+                ? s3PathResolver.toDebugLocation(persistedProcessConfig.processConfig().processType(), executionId)
                 : null;
 
             processExecutionRepository.save(ProcessExecutionEntity.builder()
                 .id(executionId)
-                .type(persistedProcessConfig.processConfig().processType().name())
+                .type(persistedProcessConfig.processConfig().processType())
                 .caseUuid(caseUuid)
                 .caseName(caseName)
                 .processConfigId(persistedProcessConfig.id())
@@ -221,12 +221,12 @@ public class ProcessExecutionTxService {
 
         for (ProcessType processType : ProcessType.values()) {
             List<ProcessExecutionEntity> lastThreeCompletedProcessExecutionsOrdered =
-                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
+                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
 
             processExecutions.addAll(lastThreeCompletedProcessExecutionsOrdered);
 
             Optional<ProcessExecutionEntity> lastFailedProcessExecution =
-                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType.name(), ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
+                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
             if (!lastThreeCompletedProcessExecutionsOrdered.isEmpty()) {
                 lastFailedProcessExecution = lastFailedProcessExecution
                         .filter(failed ->
@@ -238,7 +238,7 @@ public class ProcessExecutionTxService {
 
         return processExecutions.stream()
                 .sorted(Comparator
-                        .comparing(ProcessExecutionEntity::getType)
+                        .comparing((ProcessExecutionEntity execution) -> execution.getType().name())
                         .thenComparing(ProcessExecutionEntity::getScheduledAt, Comparator.reverseOrder()))
                 .map(processExecutionMapper::toDto)
                 .toList();

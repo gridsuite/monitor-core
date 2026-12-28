@@ -8,6 +8,7 @@ package org.gridsuite.monitor.server.mappers.processexecution;
 
 import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
+import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -27,7 +28,7 @@ class ProcessExecutionMapperTest {
     private ProcessExecutionEntity createEntity(String debugFileLocation) {
         return ProcessExecutionEntity.builder()
                 .id(UUID.randomUUID())
-                .type("test")
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(UUID.randomUUID())
                 .caseName("case")
                 .processConfigId(UUID.randomUUID())

@@ -22,7 +22,7 @@ public record ProcessExecution(
     @NotNull
     UUID id,
     @NotNull
-    String type,
+    ProcessType type,
     @NotNull
     UUID caseUuid,
     @NotNull

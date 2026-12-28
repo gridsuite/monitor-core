@@ -116,60 +116,34 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
     private void runComputation(ProcessStepExecutionContext<PccMinConfig> context, String provider,
                                 ShortCircuitParameters shortCircuitParameters) {
 
-        List<String> busesIds = new ArrayList<>();
-        if (context.getConfig().pccMinParametersUuid() != null) {
-            busesIds = pccMinService.extractBusesIdsFromVoltageLevels(context.getNetwork(), context.getConfig().pccMinParametersUuid());
-        }
+        List<String>  busesIds = context.getConfig().pccMinParametersUuid() == null
+                ? List.of()
+                : pccMinService.extractBusesIdsFromVoltageLevels(
+                context.getNetwork(),
+                context.getConfig().pccMinParametersUuid()
+        );
 
         if (busesIds.isEmpty()) {
             logNoVoltageLevelBuses(context);
-            saveScpMinResult(context, new ScpMinResult(List.of(), FaultResult.Status.FAILURE));
+            saveResult(context, new ScpMinResult(List.of(), FaultResult.Status.FAILURE));
             return;
         }
 
-        List<String> finalBusesIds = busesIds;
         ScpMinResult scpMinResult = taskManager.runComputation(context.getProcessExecutionId(),
                 () -> ScpMinProvider.find(provider).runAsync(
                         context.getNetwork(),
-                        finalBusesIds,
+                        busesIds,
                         shortCircuitParameters,
                         LocalComputationManager.getDefault(),
                         context.getReportNode()));
 
-        saveScpMinResult(context, scpMinResult);
+        saveResult(context, scpMinResult);
     }
 
-    private void saveScpMinResult(ProcessStepExecutionContext<PccMinConfig> context, ScpMinResult scpMinResult) {
-        List<UUID> watchedGeneratorFilters = context.getConfig().watchedGenerators();
-
-        // No watched generators configured: do not filter, keep every computed result.
-        List<SingleScpMinResult> filteredResults = watchedGeneratorFilters.isEmpty()
-                ? scpMinResult.getResults()
-                : filterResultsByWatchedGenerators(context.getNetwork(), watchedGeneratorFilters, scpMinResult);
-        ScpMinResult filteredScpMinResult = new ScpMinResult(filteredResults, scpMinResult.getStatus());
-
+    private void saveResult(ProcessStepExecutionContext<PccMinConfig> context, ScpMinResult scpMinResult) {
         ResultInfos resultInfos = new ResultInfos(UUID.randomUUID(), ResultType.PCC_MIN);
-        pccMinRestClient.saveResult(resultInfos.resultUUID(), filteredScpMinResult);
+        pccMinRestClient.saveResult(resultInfos.resultUUID(), scpMinResult);
         context.setResultInfos(resultInfos);
-    }
-
-    private List<SingleScpMinResult> filterResultsByWatchedGenerators(Network network, List<UUID> watchedGeneratorFilters, ScpMinResult scpMinResult) {
-        List<IdentifiableAttributes> watchedGenerators = watchedGeneratorFilters.stream()
-                .flatMap(filterUuid -> filterService.evaluateFilter(network, filterUuid).stream())
-                .toList();
-
-        Set<String> watchedGeneratorIds = watchedGenerators.stream()
-                .map(IdentifiableAttributes::getId)
-                .map(network::getGenerator)
-                .filter(Objects::nonNull)
-                .map(generator -> generator.getTerminal().getBusView().getBus())
-                .filter(Objects::nonNull)
-                .map(Bus::getId)
-                .collect(Collectors.toSet());
-
-        return scpMinResult.getResults().stream()
-                .filter(result -> watchedGeneratorIds.contains(result.getBusId()))
-                .toList();
     }
 
     private void logNoVoltageLevelBuses(ProcessStepExecutionContext<PccMinConfig> context) {

@@ -7,9 +7,9 @@
 package org.gridsuite.monitor.server.clients;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.gridsuite.monitor.server.dto.processexecution.CsvExportRequest;
+import org.gridsuite.monitor.server.dto.processexecution.PccMinCsvInfos;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -71,16 +71,10 @@ public class PccMinRestClient {
                 .body(byte[].class);
     }
 
-    // pcc-min-server expects its own CsvInfos shape ("csvHeaders"/"language"), which differs
-    // from the generic CsvExportRequest ("headers"/"enumValueTranslations"/"language"/"oneBusCase")
-    // used by the monitor API, so the JSON must be remapped before being forwarded.
-    private String toPccMinCsvInfos(String csvTranslations) {
+    private PccMinCsvInfos toPccMinCsvInfos(String csvTranslations) {
         try {
-            JsonNode requestNode = OBJECT_MAPPER.readTree(csvTranslations);
-            ObjectNode csvInfosNode = OBJECT_MAPPER.createObjectNode();
-            csvInfosNode.set("csvHeaders", requestNode.get("headers"));
-            csvInfosNode.set("language", requestNode.get("language"));
-            return OBJECT_MAPPER.writeValueAsString(csvInfosNode);
+            CsvExportRequest request = OBJECT_MAPPER.readValue(csvTranslations, CsvExportRequest.class);
+            return new PccMinCsvInfos(request.headers(), request.language());
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Invalid CSV export request: " + csvTranslations, e);
         }

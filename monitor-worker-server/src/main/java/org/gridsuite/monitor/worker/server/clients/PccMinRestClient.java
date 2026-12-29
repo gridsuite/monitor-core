@@ -6,6 +6,8 @@
  */
 package org.gridsuite.monitor.worker.server.clients;
 
+import com.powsybl.commons.PowsyblException;
+import org.gridsuite.monitor.worker.server.dto.parameters.pccmin.PccminParametersInfos;
 import org.gridsuite.powsybl.extras.scpmin.api.dto.ScpMinResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -30,6 +32,17 @@ public class PccMinRestClient {
         this.restClient = restClientBuilder
             .baseUrl(pccMinServerBaseUri + "/" + PCCMIN_API_VERSION)
             .build();
+    }
+
+    public PccminParametersInfos getParameters(UUID pccMinParametersUuid) {
+        if (pccMinParametersUuid == null) {
+            throw new PowsyblException("PCC MIN parameters UUID is null !!");
+        }
+
+        return restClient.get()
+            .uri("/parameters/{pccMinParametersUuid}", pccMinParametersUuid)
+            .retrieve()
+            .body(PccminParametersInfos.class);
     }
 
     public void saveResult(UUID resultUuid, ScpMinResult result) {

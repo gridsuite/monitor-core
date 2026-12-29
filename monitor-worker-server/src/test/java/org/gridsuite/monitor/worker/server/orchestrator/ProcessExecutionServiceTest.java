@@ -133,7 +133,7 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
-    void executeProcessShouldSkipRemainingStepsAndPropagateFailureWithoutPublishingFailed() {
+    void executeProcessShouldStopAtFirstFailure() {
         UUID executionId = UUID.randomUUID();
         UUID caseUuid = UUID.randomUUID();
         UUID reportId = UUID.randomUUID();
@@ -169,15 +169,6 @@ class ProcessExecutionServiceTest {
                         steps.get(2).getStatus() == StepStatus.SCHEDULED &&
                         steps.get(2).getStepType().equals("STEP_3") &&
                         steps.get(2).getStepOrder() == 2
-        ));
-        inOrder.verify(notificationService).updateStepsStatuses(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(steps ->
-                steps.size() == 2 &&
-                        steps.get(0).getStatus() == StepStatus.SKIPPED &&
-                        steps.get(0).getStepType().equals("STEP_2") &&
-                        steps.get(0).getStepOrder() == 1 &&
-                        steps.get(1).getStatus() == StepStatus.SKIPPED &&
-                        steps.get(1).getStepType().equals("STEP_3") &&
-                        steps.get(1).getStepOrder() == 2
         ));
         verifyNoMoreInteractions(notificationService);
     }

@@ -23,6 +23,7 @@ import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.dto.report.Severity;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
+import org.gridsuite.monitor.server.services.metrics.CompletedExecutionMetricsService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
 import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
@@ -74,7 +75,7 @@ class ProcessExecutionServiceTest {
     private ProcessExecutionTxService processExecutionTxService;
 
     @Mock
-    private org.gridsuite.monitor.server.metrics.ProcessExecutionMetricsRecorder processExecutionMetricsRecorder;
+    private CompletedExecutionMetricsService completedExecutionMetricsService;
 
     @InjectMocks
     private ProcessExecutionService processExecutionService;
@@ -141,7 +142,7 @@ class ProcessExecutionServiceTest {
         processExecutionService.updateExecutionStatus(executionId, ProcessType.SECURITY_ANALYSIS, update);
 
         verify(processExecutionTxService).updateExecution(executionId, update);
-        verify(processExecutionMetricsRecorder).recordIfAutomatic(executionId, ProcessType.SECURITY_ANALYSIS);
+        verify(completedExecutionMetricsService).recordMetricsIfAutomaticUser(executionId, ProcessType.SECURITY_ANALYSIS);
         verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.SECURITY_ANALYSIS);
     }
 

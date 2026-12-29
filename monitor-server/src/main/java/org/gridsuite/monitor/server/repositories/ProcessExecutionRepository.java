@@ -7,7 +7,7 @@
 package org.gridsuite.monitor.server.repositories;
 
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
-import org.gridsuite.monitor.server.metrics.dto.ProcessTypeCount;
+import org.gridsuite.monitor.server.services.metrics.dto.ProcessTypeCount;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;

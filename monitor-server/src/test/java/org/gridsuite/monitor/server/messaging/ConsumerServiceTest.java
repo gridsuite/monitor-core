@@ -19,6 +19,7 @@ import org.gridsuite.monitor.commons.types.processconfig.ShortCircuitConfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
+import org.gridsuite.monitor.server.services.metrics.MonitorNotificationMetricsService;
 import org.gridsuite.monitor.server.services.processexecution.AutomaticProcessExecutionService;
 import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionService;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,7 +59,7 @@ class ConsumerServiceTest {
     @Mock
     private AutomaticProcessExecutionService automaticProcessExecutionService;
     @Mock
-    private org.gridsuite.monitor.server.metrics.MonitorMetricsService monitorMetricsService;
+    private MonitorNotificationMetricsService monitorNotificationMetricsService;
 
     private ObjectMapper objectMapper;
     private ConsumerService consumerService;
@@ -67,7 +68,7 @@ class ConsumerServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
-        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper, "default", monitorMetricsService);
+        consumerService = new ConsumerService(processExecutionService, automaticProcessExecutionService, objectMapper, "default", monitorNotificationMetricsService);
     }
 
     @Test

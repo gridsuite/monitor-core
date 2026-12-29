@@ -14,7 +14,7 @@ import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdat
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
 import org.gridsuite.monitor.commons.types.messaging.ProcessRunMessage;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
-import org.gridsuite.monitor.server.metrics.MonitorMetricsService;
+import org.gridsuite.monitor.server.services.metrics.MonitorNotificationMetricsService;
 import org.gridsuite.monitor.server.services.processexecution.AutomaticProcessExecutionService;
 import org.gridsuite.monitor.server.services.processexecution.ProcessExecutionService;
 import org.slf4j.Logger;
@@ -49,19 +49,20 @@ public class ConsumerService {
     private final AutomaticProcessExecutionService automaticProcessExecutionService;
     private final ObjectMapper objectMapper;
     private final String configuredCaseOrigin;
-    private final MonitorMetricsService monitorMetricsService;
+    private final MonitorNotificationMetricsService monitorNotificationMetricsService;
 
     @Autowired
     public ConsumerService(
         ProcessExecutionService processExecutionService,
         AutomaticProcessExecutionService automaticProcessExecutionService,
         ObjectMapper objectMapper,
-        @Value("${monitor.automatic-execution.case-origin:}") String configuredCaseOrigin, MonitorMetricsService monitorMetricsService) {
+        @Value("${monitor.automatic-execution.case-origin:}") String configuredCaseOrigin,
+        MonitorNotificationMetricsService monitorNotificationMetricsService) {
         this.processExecutionService = processExecutionService;
         this.automaticProcessExecutionService = automaticProcessExecutionService;
         this.objectMapper = objectMapper;
         this.configuredCaseOrigin = configuredCaseOrigin;
-        this.monitorMetricsService = monitorMetricsService;
+        this.monitorNotificationMetricsService = monitorNotificationMetricsService;
     }
 
     @Bean
@@ -74,7 +75,7 @@ public class ConsumerService {
 
             if (configuredCaseOrigin != null && configuredCaseOrigin.equals(caseOrigin)) {
                 LOGGER.info("Case origin matches configuration ({}), executing automatic processes for case {}", configuredCaseOrigin, caseUuid);
-                monitorMetricsService.recordNetworkReceivedNotification();
+                monitorNotificationMetricsService.recordNetworkReceivedNotification();
                 automaticProcessExecutionService.executeAutomaticProcesses(caseUuid);
             } else {
                 LOGGER.debug("Case origin '{}' does not match configured origin '{}', skipping automatic execution", caseOrigin, configuredCaseOrigin);

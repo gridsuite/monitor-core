@@ -11,10 +11,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.ExecutionException;
 import java.util.function.Supplier;
 
 /**
@@ -50,13 +48,7 @@ public class TaskManager {
             execution.future = future;
         }
         try {
-            return future.get();
-        } catch (InterruptedException e) {
-            future.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new ProcessCancelledException("Execution interrupted", e);
-        } catch (ExecutionException e) {
-            throw new CompletionException(e.getCause());
+            return future.join();
         } finally {
             synchronized (execution) {
                 execution.future = null;

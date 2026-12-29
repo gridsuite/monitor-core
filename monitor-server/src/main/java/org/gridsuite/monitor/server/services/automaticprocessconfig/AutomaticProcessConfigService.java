@@ -9,6 +9,7 @@ package org.gridsuite.monitor.server.services.automaticprocessconfig;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.clients.DirectoryRestClient;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
 import org.springframework.stereotype.Service;
@@ -36,8 +37,8 @@ public class AutomaticProcessConfigService {
         this.userIdentityService = userIdentityService;
     }
 
-    public Optional<UUID> update(UUID configUuid, ProcessType processType, String user) {
-        Optional<UUID> result = automaticProcessConfigTxService.update(configUuid, processType, user);
+    public Optional<UUID> update(AutomaticProcessConfigUpdateRequest request, ProcessType processType, String user) {
+        Optional<UUID> result = automaticProcessConfigTxService.update(request, processType, user);
         if (result.isPresent()) {
             frontendNotificationService.sendAutomaticProcessConfigUpdateMessage();
         }

@@ -18,6 +18,7 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
@@ -80,6 +81,7 @@ public class ProcessExecutionService {
 
     public Optional<UUID> executeProcess(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         boolean isDebug,
@@ -89,7 +91,7 @@ public class ProcessExecutionService {
         UUID reportId = UUID.randomUUID();
 
         Optional<ProcessCreationResult> result = processExecutionTxService.createExecution(
-            caseUuid, userId, processConfigId, executionId, reportId, isDebug, triggerType
+            caseUuid, caseName, userId, processConfigId, executionId, reportId, isDebug, triggerType
         );
 
         if (result.isEmpty()) {
@@ -190,6 +192,10 @@ public class ProcessExecutionService {
         return processExecutions.stream().map(execution -> execution.withUserIdentity(fullNames.get(execution.userId()))).toList();
     }
 
+    public List<ProcessExecution> getAutomaticProcessExecutions() {
+        return processExecutionTxService.getAutomaticProcessExecutions();
+    }
+
     public Optional<ProcessStatus> getExecutionStatus(UUID executionId) {
         return processExecutionTxService.getExecution(executionId).map(ProcessExecution::status);
     }
@@ -199,11 +205,11 @@ public class ProcessExecutionService {
         return processExecution.map(execution -> execution.withUserIdentity(userIdentityService.getFullName(execution.userId())));
     }
 
-    public Optional<UUID> updateExecutionRetained(UUID executionId, boolean retained) {
-        return processExecutionTxService.updateExecutionRetained(executionId, retained)
+    public Optional<UUID> updateExecution(UUID executionId, UpdateExecutionRequest request) {
+        return processExecutionTxService.updateExecutionRetained(executionId, request.retained())
             .map(execution -> {
                 frontendNotificationService.sendProcessUpdatedMessage(
-                    PROCESS_EXECUTION_UPDATED, execution.id(), ProcessType.valueOf(execution.type()));
+                    PROCESS_EXECUTION_UPDATED, execution.id(), execution.type());
                 return execution.id();
             });
     }
@@ -216,6 +222,7 @@ public class ProcessExecutionService {
         Optional<ProcessDeletionInfos> executionDeletionData = processExecutionTxService.deleteExecution(executionId);
         if (executionDeletionData.isPresent()) {
             cleanExecutions(List.of(executionDeletionData.get()));
+            frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, null, executionDeletionData.get().type());
             return Optional.of(executionId);
         }
         return Optional.empty();
@@ -294,8 +301,7 @@ public class ProcessExecutionService {
         ProcessStatus currentStatus = execution.status();
         return switch (currentStatus) {
             case SCHEDULED -> {
-                ProcessType processType = ProcessType.valueOf(execution.type());
-                updateExecutionStatus(executionId, processType,
+                updateExecutionStatus(executionId, execution.type(),
                     new ProcessExecutionStatusUpdate(ProcessStatus.CANCELED, null, null, Instant.now()));
                 workerNotificationService.sendProcessCancelMessage(executionId);
                 yield CancelProcessResult.CANCEL_REQUESTED;
@@ -303,7 +309,7 @@ public class ProcessExecutionService {
             case RUNNING -> {
                 processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
                 workerNotificationService.sendProcessCancelMessage(executionId);
-                frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, ProcessType.valueOf(execution.type()));
+                frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, execution.type());
                 yield CancelProcessResult.CANCEL_REQUESTED;
             }
             case CANCELED -> {

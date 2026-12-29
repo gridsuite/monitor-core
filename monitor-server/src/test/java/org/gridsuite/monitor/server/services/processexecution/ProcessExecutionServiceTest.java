@@ -16,6 +16,7 @@ import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.server.clients.ReportRestClient;
 import org.gridsuite.monitor.server.clients.S3RestClient;
+import org.gridsuite.monitor.server.dto.processexecution.UpdateExecutionRequest;
 import org.gridsuite.monitor.server.dto.report.MatchPosition;
 import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportLog;
@@ -82,6 +83,7 @@ class ProcessExecutionServiceTest {
 
     private SecurityAnalysisConfig securityAnalysisConfig;
     private UUID caseUuid;
+    private String caseName;
     private UUID executionId;
     private UUID reportId;
     private String debugFileLocation;
@@ -105,10 +107,10 @@ class ProcessExecutionServiceTest {
     void executeProcessCreateExecutionAndSendNotifications() {
         doReturn(Optional.of(new ProcessCreationResult(debugFileLocation, securityAnalysisConfig)))
             .when(processExecutionTxService).createExecution(
-                eq(caseUuid), eq(userId), any(UUID.class), any(UUID.class), any(UUID.class), anyBoolean(), eq(ProcessExecutionTriggerType.MANUAL)
+                eq(caseUuid), eq(caseName), eq(userId), any(UUID.class), any(UUID.class), any(UUID.class), anyBoolean(), eq(ProcessExecutionTriggerType.MANUAL)
             );
 
-        Optional<UUID> result = processExecutionService.executeProcess(caseUuid, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
+        Optional<UUID> result = processExecutionService.executeProcess(caseUuid, caseName, userId, UUID.randomUUID(), true, ProcessExecutionTriggerType.MANUAL);
 
         assertThat(result).isNotEmpty();
         verify(workerNotificationService).sendProcessRunMessage(
@@ -150,11 +152,12 @@ class ProcessExecutionServiceTest {
     void updateExecutionRetainedShouldDelegateAndNotify() {
         ProcessExecution execution = ProcessExecution.builder()
             .id(executionId)
-            .type(ProcessType.SECURITY_ANALYSIS.name())
+            .type(ProcessType.SECURITY_ANALYSIS)
             .build();
         when(processExecutionTxService.updateExecutionRetained(executionId, true)).thenReturn(Optional.of(execution));
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, true);
+        UpdateExecutionRequest request = new UpdateExecutionRequest(true);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
 
         assertThat(updatedExecutionId).contains(executionId);
         verify(processExecutionTxService).updateExecutionRetained(executionId, true);
@@ -165,7 +168,8 @@ class ProcessExecutionServiceTest {
     void updateExecutionRetainedShouldNotNotifyWhenExecutionNotFound() {
         when(processExecutionTxService.updateExecutionRetained(executionId, false)).thenReturn(Optional.empty());
 
-        Optional<UUID> updatedExecutionId = processExecutionService.updateExecutionRetained(executionId, false);
+        UpdateExecutionRequest request = new UpdateExecutionRequest(false);
+        Optional<UUID> updatedExecutionId = processExecutionService.updateExecution(executionId, request);
 
         assertThat(updatedExecutionId).isEmpty();
         verify(processExecutionTxService).updateExecutionRetained(executionId, false);
@@ -211,7 +215,7 @@ class ProcessExecutionServiceTest {
         verify(processExecutionTxService).clearResourceReferences(executionId);
 
         // Simulate delete: deleteExecution returns infos with null reportId and null debugFileLocation (already cleared)
-        ProcessDeletionInfos emptyInfos = new ProcessDeletionInfos(null, List.of(), null);
+        ProcessDeletionInfos emptyInfos = new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, null, List.of(), null);
         when(processExecutionTxService.deleteExecution(executionId)).thenReturn(Optional.of(emptyInfos));
         processExecutionService.deleteExecution(executionId);
 
@@ -379,7 +383,7 @@ class ProcessExecutionServiceTest {
         UUID resultId1 = UUID.randomUUID();
         UUID resultId2 = UUID.randomUUID();
         when(processExecutionTxService.deleteExecution(executionId))
-            .thenReturn(Optional.of(new ProcessDeletionInfos(reportId,
+            .thenReturn(Optional.of(new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, reportId,
                     List.of(new ResultInfos(resultId1, ResultType.SECURITY_ANALYSIS), new ResultInfos(resultId2, ResultType.SECURITY_ANALYSIS)),
                     debugFileLocation)));
 
@@ -388,6 +392,8 @@ class ProcessExecutionServiceTest {
 
         verify(reportRestClient).deleteReports(List.of(reportId));
         verify(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(resultId1, resultId2));
+        // should send notification
+        verify(frontendNotificationService).sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, null, ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test
@@ -399,9 +405,9 @@ class ProcessExecutionServiceTest {
         UUID report1 = UUID.randomUUID();
         UUID report2 = UUID.randomUUID();
         when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
-            new ProcessDeletionInfos(report1, List.of(new ResultInfos(sa1, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1"),
-            new ProcessDeletionInfos(report2, List.of(new ResultInfos(sa2, ResultType.SECURITY_ANALYSIS)), null),
-            new ProcessDeletionInfos(null, List.of(), null)));
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, report1, List.of(new ResultInfos(sa1, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1"),
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, report2, List.of(new ResultInfos(sa2, ResultType.SECURITY_ANALYSIS)), null),
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, null, List.of(), null)));
 
         int purged = processExecutionService.purgeExpiredExecutions(date);
 
@@ -419,7 +425,7 @@ class ProcessExecutionServiceTest {
         UUID lf = UUID.randomUUID();
         UUID report = UUID.randomUUID();
         when(processExecutionTxService.deleteExpiredExecutions(date)).thenReturn(List.of(
-            new ProcessDeletionInfos(report, List.of(new ResultInfos(sa, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1")));
+            new ProcessDeletionInfos(ProcessType.SECURITY_ANALYSIS, report, List.of(new ResultInfos(sa, ResultType.SECURITY_ANALYSIS), new ResultInfos(lf, ResultType.LOADFLOW)), "debug1")));
         doThrow(new RuntimeException("sa failure")).when(resultService).deleteResults(ResultType.SECURITY_ANALYSIS, List.of(sa));
         doThrow(new RuntimeException("report failure")).when(reportRestClient).deleteReports(List.of(report));
 
@@ -504,7 +510,7 @@ class ProcessExecutionServiceTest {
     void getProcessExecutionsShouldDelegateToTxService() {
         ProcessExecution processExecution1 = ProcessExecution.builder()
                 .id(UUID.randomUUID())
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(ProcessStatus.RUNNING)
@@ -516,7 +522,7 @@ class ProcessExecutionServiceTest {
 
         ProcessExecution processExecution2 = ProcessExecution.builder()
                 .id(UUID.randomUUID())
-                .type(ProcessType.LOADFLOW.name())
+                .type(ProcessType.LOADFLOW)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(ProcessStatus.SCHEDULED)
@@ -537,6 +543,26 @@ class ProcessExecutionServiceTest {
 
         assertThat(result).isEqualTo(List.of(processExecution1WithUserIdentity, processExecution2WithUserIdentity));
         verify(processExecutionTxService).getProcessExecutions();
+    }
+
+    @Test
+    void getAutomaticProcessExecutionsShouldDelegateToTxService() {
+        ProcessExecution execution = ProcessExecution.builder()
+                .id(UUID.randomUUID())
+                .type(ProcessType.SECURITY_ANALYSIS)
+                .caseUuid(caseUuid)
+                .processConfigId(UUID.randomUUID())
+                .status(ProcessStatus.COMPLETED)
+                .triggerType(ProcessExecutionTriggerType.AUTO)
+                .scheduledAt(Instant.now())
+                .userId("Automatic")
+                .build();
+        when(processExecutionTxService.getAutomaticProcessExecutions()).thenReturn(List.of(execution));
+
+        List<ProcessExecution> result = processExecutionService.getAutomaticProcessExecutions();
+
+        assertThat(result).containsExactly(execution);
+        verify(processExecutionTxService).getAutomaticProcessExecutions();
     }
 
     @Test
@@ -600,7 +626,7 @@ class ProcessExecutionServiceTest {
     private ProcessExecution buildExecution(ProcessStatus status) {
         return ProcessExecution.builder()
                 .id(executionId)
-                .type(ProcessType.SECURITY_ANALYSIS.name())
+                .type(ProcessType.SECURITY_ANALYSIS)
                 .caseUuid(caseUuid)
                 .processConfigId(UUID.randomUUID())
                 .status(status)

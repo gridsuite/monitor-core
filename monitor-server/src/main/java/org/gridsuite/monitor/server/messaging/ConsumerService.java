@@ -69,6 +69,7 @@ public class ConsumerService {
     public Consumer<Message<UUID>> consumeCaseImported() {
         return message -> {
             UUID caseUuid = message.getPayload();
+            String caseName = message.getHeaders().get("caseName", String.class);
             String caseOrigin = message.getHeaders().get("caseOrigin", String.class);
 
             LOGGER.debug("Received case imported: uuid={}, origin={}", caseUuid, caseOrigin);
@@ -76,7 +77,7 @@ public class ConsumerService {
             if (configuredCaseOrigin != null && configuredCaseOrigin.equals(caseOrigin)) {
                 LOGGER.info("Case origin matches configuration ({}), executing automatic processes for case {}", configuredCaseOrigin, caseUuid);
                 monitorNotificationMetricsService.recordNetworkReceivedNotification();
-                automaticProcessExecutionService.executeAutomaticProcesses(caseUuid);
+                automaticProcessExecutionService.executeAutomaticProcesses(caseUuid, caseName);
             } else {
                 LOGGER.debug("Case origin '{}' does not match configured origin '{}', skipping automatic execution", caseOrigin, configuredCaseOrigin);
             }

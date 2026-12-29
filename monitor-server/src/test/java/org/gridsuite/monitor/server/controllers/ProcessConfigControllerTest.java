@@ -22,7 +22,7 @@ import org.gridsuite.monitor.server.error.MonitorServerException;
 import org.gridsuite.monitor.server.services.processconfig.ProcessConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -230,42 +230,6 @@ class ProcessConfigControllerTest {
             .andExpect(status().isNotFound());
 
         verify(processConfigService).deleteProcessConfig(any(UUID.class));
-    }
-
-    @Test
-    void getAllProcessConfigs() throws Exception {
-        List<PersistedProcessConfig> configs = List.of(
-            new PersistedProcessConfig(UUID.randomUUID(), new SecurityAnalysisConfig(UUID.randomUUID(), List.of(new ModificationInfo(UUID.randomUUID(), "descr1", true)), UUID.randomUUID())),
-            new PersistedProcessConfig(UUID.randomUUID(), new SecurityAnalysisConfig(UUID.randomUUID(), List.of(new ModificationInfo(UUID.randomUUID(), "descr2", true)), UUID.randomUUID()))
-        );
-        String expectedJson = objectMapper.writeValueAsString(configs);
-
-        when(processConfigService.getProcessConfigs(ProcessType.SECURITY_ANALYSIS))
-            .thenReturn(configs);
-
-        mockMvc.perform(get("/v1/process-configs")
-                .param("processType", ProcessType.SECURITY_ANALYSIS.name())
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json(expectedJson));
-
-        verify(processConfigService).getProcessConfigs(ProcessType.SECURITY_ANALYSIS);
-    }
-
-    @Test
-    void getAllProcessConfigsEmpty() throws Exception {
-        when(processConfigService.getProcessConfigs(ProcessType.SECURITY_ANALYSIS))
-            .thenReturn(List.of());
-
-        mockMvc.perform(get("/v1/process-configs")
-                .param("processType", ProcessType.SECURITY_ANALYSIS.name())
-                .contentType(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(content().json("[]"));
-
-        verify(processConfigService).getProcessConfigs(ProcessType.SECURITY_ANALYSIS);
     }
 
     @Test

@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.gridsuite.monitor.commons.types.processconfig.ProcessConfig;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.dto.processconfig.MetadataInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.dto.processconfig.ProcessConfigComparison;
@@ -118,17 +117,6 @@ public class ProcessConfigController {
             @Parameter(description = "process config UUID") @PathVariable("uuid") UUID processConfigUuid) {
         Optional<UUID> deletedProcessConfigId = processConfigService.deleteProcessConfig(processConfigUuid);
         return deletedProcessConfigId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
-    }
-
-    @GetMapping(value = "", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Get all process configs of a given type")
-    @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "The process configs of the given type were returned")})
-    @PreAuthorize("true")
-    public ResponseEntity<List<PersistedProcessConfig>> getProcessConfigs(
-        @Parameter(description = "Process type") @RequestParam(name = "processType") ProcessType processType) {
-        List<PersistedProcessConfig> processConfigs = processConfigService.getProcessConfigs(processType);
-        return ResponseEntity.ok().body(processConfigs);
     }
 
     @GetMapping(value = "/compare", produces = MediaType.APPLICATION_JSON_VALUE)

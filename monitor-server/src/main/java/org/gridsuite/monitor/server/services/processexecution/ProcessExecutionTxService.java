@@ -8,10 +8,7 @@ package org.gridsuite.monitor.server.services.processexecution;
 
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStatusUpdate;
 import org.gridsuite.monitor.commons.types.messaging.ProcessExecutionStep;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecution;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
-import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
-import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
+import org.gridsuite.monitor.commons.types.processexecution.*;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.server.dto.processconfig.PersistedProcessConfig;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
@@ -29,10 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -61,6 +55,7 @@ public class ProcessExecutionTxService {
     @Transactional
     public Optional<ProcessCreationResult> createExecution(
         UUID caseUuid,
+        String caseName,
         String userId,
         UUID processConfigId,
         UUID executionId,
@@ -73,13 +68,14 @@ public class ProcessExecutionTxService {
             PersistedProcessConfig persistedProcessConfig = persistedProcessConfigOpt.get();
 
             String debugFileLocation = isDebug
-                ? s3PathResolver.toDebugLocation(persistedProcessConfig.processConfig().processType().name(), executionId)
+                ? s3PathResolver.toDebugLocation(persistedProcessConfig.processConfig().processType(), executionId)
                 : null;
 
             processExecutionRepository.save(ProcessExecutionEntity.builder()
                 .id(executionId)
-                .type(persistedProcessConfig.processConfig().processType().name())
+                .type(persistedProcessConfig.processConfig().processType())
                 .caseUuid(caseUuid)
+                .caseName(caseName)
                 .processConfigId(persistedProcessConfig.id())
                 .status(ProcessStatus.SCHEDULED)
                 .triggerType(triggerType)
@@ -218,6 +214,34 @@ public class ProcessExecutionTxService {
         return processExecutionRepository.findAllByScheduledAtIsNotNullOrderByScheduledAtDesc().stream()
             .map(processExecutionMapper::toDto)
             .toList();
+    }
+
+    public List<ProcessExecution> getAutomaticProcessExecutions() {
+        List<ProcessExecutionEntity> processExecutions = new ArrayList<>();
+
+        for (ProcessType processType : ProcessType.values()) {
+            List<ProcessExecutionEntity> lastThreeCompletedProcessExecutionsOrdered =
+                    processExecutionRepository.findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.COMPLETED);
+
+            processExecutions.addAll(lastThreeCompletedProcessExecutionsOrdered);
+
+            Optional<ProcessExecutionEntity> lastFailedProcessExecution =
+                    processExecutionRepository.findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(processType, ProcessExecutionTriggerType.AUTO, ProcessStatus.FAILED);
+            if (!lastThreeCompletedProcessExecutionsOrdered.isEmpty()) {
+                lastFailedProcessExecution = lastFailedProcessExecution
+                        .filter(failed ->
+                                failed.getScheduledAt().isAfter(lastThreeCompletedProcessExecutionsOrdered.getLast().getScheduledAt()));
+            }
+
+            lastFailedProcessExecution.ifPresent(processExecutions::add);
+        }
+
+        return processExecutions.stream()
+                .sorted(Comparator
+                        .comparing((ProcessExecutionEntity execution) -> execution.getType().name())
+                        .thenComparing(ProcessExecutionEntity::getScheduledAt, Comparator.reverseOrder()))
+                .map(processExecutionMapper::toDto)
+                .toList();
     }
 
     public Optional<ProcessExecution> getExecution(UUID executionId) {

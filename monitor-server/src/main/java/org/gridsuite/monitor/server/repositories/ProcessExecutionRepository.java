@@ -6,6 +6,9 @@
  */
 package org.gridsuite.monitor.server.repositories;
 
+import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTriggerType;
+import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
+import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
 import org.gridsuite.monitor.server.services.metrics.dto.ProcessTypeCount;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -24,6 +28,10 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
     List<ProcessExecutionEntity> findAllByScheduledAtIsNotNullOrderByScheduledAtDesc();
 
     List<ProcessExecutionEntity> findAllByScheduledAtBeforeAndRetainedFalse(Instant date);
+
+    List<ProcessExecutionEntity> findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(ProcessType type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
+
+    Optional<ProcessExecutionEntity> findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(ProcessType type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
 
     @Query(value = """
             SELECT pe.type AS processType, COUNT(pe) AS count

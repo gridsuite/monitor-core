@@ -1,6 +1,9 @@
 spring:
   application:
     name: monitor-server
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   cloud:
     function:
       definition: consumeMonitorWorkerUpdate;consumeSecurityAnalysisRunDlq;consumeLoadFlowRunDlq;consumeShortCircuitRunDlq;consumeCaseImported
@@ -45,6 +48,7 @@ powsybl-ws:
   autoconfigure:
     authorization-system:
       enable: true
+      directory-server-base-uri: ${gridsuite.services.directory-server.base-uri:http://directory-server/}
   database:
     queryBegin: '&'
     customQuery: ${powsybl-ws.database.customQueryBegin}reWriteBatchedInserts=true

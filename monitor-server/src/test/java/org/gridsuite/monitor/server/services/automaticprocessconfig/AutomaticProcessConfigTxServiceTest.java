@@ -8,6 +8,7 @@ package org.gridsuite.monitor.server.services.automaticprocessconfig;
 
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
 import org.gridsuite.monitor.server.entities.automaticprocessconfig.AutomaticProcessConfigEntity;
 import org.gridsuite.monitor.server.entities.automaticprocessconfig.AutomaticProcessConfigHistoryEntity;
 import org.gridsuite.monitor.server.entities.processconfig.AbstractProcessConfigEntity;
@@ -58,13 +59,14 @@ class AutomaticProcessConfigTxServiceTest {
     @Test
     void updatePersistsConfigAndAuditInformation() {
         UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
         String user = "admin";
         when(processConfigRepository.findById(configUuid)).thenReturn(Optional.of(processConfigEntity));
         when(processConfigEntity.getProcessType()).thenReturn(ProcessType.LOADFLOW);
         when(repository.findById(ProcessType.LOADFLOW)).thenReturn(Optional.empty());
         when(repository.save(any(AutomaticProcessConfigEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(historyRepository.save(any(AutomaticProcessConfigHistoryEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        var result = service.update(configUuid, ProcessType.LOADFLOW, user);
+        var result = service.update(request, ProcessType.LOADFLOW, user);
 
         assertThat(result).contains(configUuid);
         verify(repository).save(argThat(saved -> saved.getProcessConfig() == processConfigEntity));
@@ -75,9 +77,10 @@ class AutomaticProcessConfigTxServiceTest {
     @Test
     void updateReturnsEmptyWhenProcessConfigDoesNotExist() {
         UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
         when(processConfigRepository.findById(configUuid)).thenReturn(Optional.empty());
 
-        assertThat(service.update(configUuid, ProcessType.LOADFLOW, "admin")).isEmpty();
+        assertThat(service.update(request, ProcessType.LOADFLOW, "admin")).isEmpty();
 
         verify(repository, never()).save(any());
         verify(historyRepository, never()).save(any());
@@ -86,10 +89,11 @@ class AutomaticProcessConfigTxServiceTest {
     @Test
     void updateRejectsProcessConfigWithDifferentType() {
         UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
         when(processConfigRepository.findById(configUuid)).thenReturn(Optional.of(processConfigEntity));
         when(processConfigEntity.getProcessType()).thenReturn(ProcessType.LOADFLOW);
 
-        assertThatThrownBy(() -> service.update(configUuid, ProcessType.SECURITY_ANALYSIS, "admin"))
+        assertThatThrownBy(() -> service.update(request, ProcessType.SECURITY_ANALYSIS, "admin"))
             .isInstanceOf(MonitorServerException.class)
             .hasMessageContaining("does not match");
 
@@ -160,6 +164,7 @@ class AutomaticProcessConfigTxServiceTest {
     @Test
     void updateWithSameConfigDoesNotCreateHistoryEntry() {
         UUID configUuid = UUID.randomUUID();
+        AutomaticProcessConfigUpdateRequest request = new AutomaticProcessConfigUpdateRequest(configUuid);
         AutomaticProcessConfigEntity activeConfig = new AutomaticProcessConfigEntity();
         activeConfig.setProcessType(ProcessType.LOADFLOW);
         when(processConfigRepository.findById(configUuid)).thenReturn(Optional.of(processConfigEntity));
@@ -168,7 +173,7 @@ class AutomaticProcessConfigTxServiceTest {
         activeConfig.setProcessConfig(processConfigEntity);
         when(repository.findById(ProcessType.LOADFLOW)).thenReturn(Optional.of(activeConfig));
 
-        var result = service.update(configUuid, ProcessType.LOADFLOW, "admin");
+        var result = service.update(request, ProcessType.LOADFLOW, "admin");
 
         assertThat(result).contains(configUuid);
         verify(repository, never()).save(any());

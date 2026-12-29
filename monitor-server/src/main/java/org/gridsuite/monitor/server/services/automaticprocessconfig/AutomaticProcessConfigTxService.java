@@ -8,6 +8,7 @@ package org.gridsuite.monitor.server.services.automaticprocessconfig;
 
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigInfos;
+import org.gridsuite.monitor.server.dto.processconfig.AutomaticProcessConfigUpdateRequest;
 import org.gridsuite.monitor.server.entities.automaticprocessconfig.AutomaticProcessConfigEntity;
 import org.gridsuite.monitor.server.entities.automaticprocessconfig.AutomaticProcessConfigHistoryEntity;
 import org.gridsuite.monitor.server.entities.processconfig.AbstractProcessConfigEntity;
@@ -46,8 +47,8 @@ public class AutomaticProcessConfigTxService {
     }
 
     @Transactional
-    public Optional<UUID> update(UUID configUuid, ProcessType processType, String user) {
-        Optional<AbstractProcessConfigEntity> processConfig = processConfigRepository.findById(configUuid);
+    public Optional<UUID> update(AutomaticProcessConfigUpdateRequest request, ProcessType processType, String user) {
+        Optional<AbstractProcessConfigEntity> processConfig = processConfigRepository.findById(request.configUuid());
         if (processConfig.isEmpty()) {
             return Optional.empty();
         }
@@ -59,8 +60,8 @@ public class AutomaticProcessConfigTxService {
         }
 
         Optional<AutomaticProcessConfigEntity> existing = repository.findById(processType);
-        if (existing.filter(entity -> entity.getProcessConfig().getId().equals(configUuid)).isPresent()) {
-            return Optional.of(configUuid);
+        if (existing.filter(entity -> entity.getProcessConfig().getId().equals(request.configUuid())).isPresent()) {
+            return Optional.of(request.configUuid());
         }
 
         AutomaticProcessConfigEntity entity = existing.orElseGet(AutomaticProcessConfigEntity::new);
@@ -74,7 +75,7 @@ public class AutomaticProcessConfigTxService {
         history.setChangedAt(Instant.now());
         history.setChangedBy(user);
         historyRepository.save(history);
-        return Optional.of(configUuid);
+        return Optional.of(request.configUuid());
     }
 
     @Transactional(readOnly = true)

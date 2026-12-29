@@ -9,12 +9,9 @@ package org.gridsuite.monitor.worker.server.process.pccmin.steps;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.report.TypedValue;
 import com.powsybl.computation.local.LocalComputationManager;
-import com.powsybl.iidm.network.Bus;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.shortcircuit.FaultResult;
 import com.powsybl.shortcircuit.ShortCircuitParameters;
 import lombok.Getter;
-import org.gridsuite.filter.dto.identifierlistfilter.IdentifiableAttributes;
 import org.gridsuite.monitor.commons.types.processconfig.PccMinConfig;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
@@ -29,14 +26,12 @@ import org.gridsuite.monitor.worker.server.services.*;
 import org.gridsuite.monitor.worker.server.utils.S3PathResolver;
 import org.gridsuite.powsybl.extras.scpmin.api.ScpMinProvider;
 import org.gridsuite.powsybl.extras.scpmin.api.dto.ScpMinResult;
-import org.gridsuite.powsybl.extras.scpmin.api.dto.SingleScpMinResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * @author khouloud Kessemtini <khouloud.kessemtini at rte-france.com>
@@ -47,7 +42,6 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
     private final ShortCircuitRestClient shortCircuitRestClient;
     private final PccMinRestClient pccMinRestClient;
     private final PccMinService pccMinService;
-    private final FilterService filterService;
     private final S3Service s3Service;
     private final FileService fileService;
     private final TaskManager taskManager;
@@ -63,7 +57,7 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
             ShortCircuitParametersService shortCircuitParametersService,
             ShortCircuitRestClient shortCircuitRestClient,
             PccMinRestClient pccMinRestClient,
-            PccMinService pccMinService, FilterService filterService,
+            PccMinService pccMinService,
             S3Service s3Service,
             FileService fileService,
             TaskManager taskManager,
@@ -74,7 +68,6 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
         this.shortCircuitRestClient = shortCircuitRestClient;
         this.pccMinRestClient = pccMinRestClient;
         this.pccMinService = pccMinService;
-        this.filterService = filterService;
         this.s3Service = s3Service;
         this.fileService = fileService;
         this.taskManager = taskManager;
@@ -116,7 +109,7 @@ public class PccMinRunComputationStep extends AbstractProcessStep<PccMinConfig> 
     private void runComputation(ProcessStepExecutionContext<PccMinConfig> context, String provider,
                                 ShortCircuitParameters shortCircuitParameters) {
 
-        List<String>  busesIds = context.getConfig().pccMinParametersUuid() == null
+        List<String> busesIds = context.getConfig().pccMinParametersUuid() == null
                 ? List.of()
                 : pccMinService.extractBusesIdsFromVoltageLevels(
                 context.getNetwork(),

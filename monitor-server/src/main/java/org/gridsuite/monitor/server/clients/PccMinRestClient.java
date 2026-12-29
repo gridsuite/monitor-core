@@ -26,13 +26,13 @@ public class PccMinRestClient {
     static final String PCC_MIN_API_VERSION = "v1";
     private static final String DELIMITER = "/";
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-
+    private final ObjectMapper objectMapper;
     private final RestClient restClient;
 
     public PccMinRestClient(
-        RestClient.Builder restClientBuilder,
-        @Value("${gridsuite.services.pccmin-server.base-uri:http://pcc-min-server/}") String pccMinServerBaseUri) {
+            ObjectMapper objectMapper, RestClient.Builder restClientBuilder,
+            @Value("${gridsuite.services.pccmin-server.base-uri:http://pcc-min-server/}") String pccMinServerBaseUri) {
+        this.objectMapper = objectMapper;
         this.restClient = restClientBuilder
             .baseUrl(pccMinServerBaseUri + DELIMITER + PCC_MIN_API_VERSION)
             .build();
@@ -72,7 +72,7 @@ public class PccMinRestClient {
 
     private PccMinCsvInfos toPccMinCsvInfos(String csvTranslations) {
         try {
-            CsvExportRequest request = OBJECT_MAPPER.readValue(csvTranslations, CsvExportRequest.class);
+            CsvExportRequest request = objectMapper.readValue(csvTranslations, CsvExportRequest.class);
             return new PccMinCsvInfos(request.headers(), request.language());
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Invalid CSV export request: " + csvTranslations, e);

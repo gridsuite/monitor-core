@@ -11,7 +11,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.shortcircuit.FaultResult;
 import com.powsybl.shortcircuit.ShortCircuitParameters;
-import org.gridsuite.filter.dto.identifierlistfilter.IdentifiableAttributes;
 import org.gridsuite.monitor.commons.types.processconfig.PccMinConfig;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.worker.server.clients.PccMinRestClient;
@@ -22,7 +21,6 @@ import org.gridsuite.monitor.worker.server.dto.parameters.shortcircuit.ShortCirc
 import org.gridsuite.monitor.worker.server.orchestrator.TaskManager;
 import org.gridsuite.monitor.worker.server.process.pccmin.PccMinStepType;
 import org.gridsuite.monitor.worker.server.services.FileService;
-import org.gridsuite.monitor.worker.server.services.FilterService;
 import org.gridsuite.monitor.worker.server.services.PccMinService;
 import org.gridsuite.monitor.worker.server.services.S3Service;
 import org.gridsuite.monitor.worker.server.services.ShortCircuitParametersService;
@@ -76,9 +74,6 @@ class PccMinRunComputationStepTest {
     private PccMinService pccMinService;
 
     @Mock
-    private FilterService filterService;
-
-    @Mock
     private S3Service s3Service;
 
     @Spy
@@ -103,7 +98,7 @@ class PccMinRunComputationStepTest {
         taskManager.registerExecution(executionId);
         runComputationStep = new PccMinRunComputationStep(
             shortCircuitParametersService, shortCircuitRestClient, pccMinRestClient, pccMinService,
-            filterService, s3Service, fileService, taskManager, SC_PROVIDER, PCC_MIN_PROVIDER);
+                s3Service, fileService, taskManager, SC_PROVIDER, PCC_MIN_PROVIDER);
     }
 
     private PccMinConfig configWithWatchedGenerators(List<UUID> watchedGenerators) {
@@ -162,41 +157,6 @@ class PccMinRunComputationStepTest {
     }
 
     @Test
-    void executeShouldFilterResultsByWatchedGenerators() {
-        Network network = EurostagTutorialExample1Factory.create();
-        ShortCircuitParameters commonParameters = new ShortCircuitParameters();
-        UUID watchedGeneratorFilterUuid = UUID.randomUUID();
-        PccMinConfig config = configWithWatchedGenerators(List.of(watchedGeneratorFilterUuid));
-
-        when(stepContext.getConfig()).thenReturn(config);
-        when(stepContext.getNetwork()).thenReturn(network);
-        when(stepContext.getProcessExecutionId()).thenReturn(executionId);
-        mockShortCircuitParameters(network, commonParameters);
-
-        List<String> busesIds = List.of("BUS_1");
-        when(pccMinService.extractBusesIdsFromVoltageLevels(network, PCC_MIN_PARAMS_UUID)).thenReturn(busesIds);
-        when(filterService.evaluateFilter(network, watchedGeneratorFilterUuid))
-            .thenReturn(List.of(new IdentifiableAttributes("GEN", com.powsybl.iidm.network.IdentifiableType.GENERATOR, null)));
-
-        String busId = network.getGenerator("GEN").getTerminal().getBusView().getBus().getId();
-        SingleScpMinResult matchingResult = new SingleScpMinResult(busId, 100.0, 1.0, "line1", 1.0, 2.0);
-        SingleScpMinResult otherResult = new SingleScpMinResult("OTHER_BUS", 50.0, 0.5, "line2", 0.5, 1.0);
-        ScpMinResult scpMinResult = new ScpMinResult(List.of(matchingResult, otherResult), FaultResult.Status.SUCCESS);
-
-        try (MockedStatic<ScpMinProvider> scpMinProviderMock = mockStatic(ScpMinProvider.class)) {
-            ScpMinProvider provider = mock(ScpMinProvider.class);
-            scpMinProviderMock.when(() -> find(PCC_MIN_PROVIDER)).thenReturn(provider);
-            when(provider.runAsync(eq(network), eq(busesIds), same(commonParameters), any(), any()))
-                .thenReturn(CompletableFuture.completedFuture(scpMinResult));
-
-            runComputationStep.execute(stepContext);
-        }
-
-        verify(pccMinRestClient).saveResult(any(UUID.class), argThat(result ->
-            result.getResults().equals(List.of(matchingResult))));
-    }
-
-    @Test
     void executeShouldSaveFailureWhenNoBusesFound() {
         Network network = EurostagTutorialExample1Factory.create();
         ShortCircuitParameters commonParameters = new ShortCircuitParameters();
@@ -218,7 +178,6 @@ class PccMinRunComputationStepTest {
         verify(pccMinRestClient).saveResult(any(UUID.class), argThat(result ->
             result.getStatus() == FaultResult.Status.FAILURE && result.getResults().isEmpty()));
         verify(stepContext).setResultInfos(any());
-        verifyNoInteractions(filterService);
     }
 
     @Test
@@ -228,7 +187,6 @@ class PccMinRunComputationStepTest {
         PccMinConfig config = mock(PccMinConfig.class);
         when(config.shortCircuitParametersUuid()).thenReturn(SHORT_CIRCUIT_PARAMS_UUID);
         when(config.pccMinParametersUuid()).thenReturn(null);
-        when(config.watchedGenerators()).thenReturn(List.of());
 
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
@@ -342,7 +300,7 @@ class PccMinRunComputationStepTest {
         TaskManager mockedTaskManager = mock(TaskManager.class);
         runComputationStep = new PccMinRunComputationStep(
             shortCircuitParametersService, shortCircuitRestClient, pccMinRestClient, pccMinService,
-            filterService, s3Service, fileService, mockedTaskManager, SC_PROVIDER, PCC_MIN_PROVIDER);
+            s3Service, fileService, mockedTaskManager, SC_PROVIDER, PCC_MIN_PROVIDER);
 
         Network network = EurostagTutorialExample1Factory.create();
         ShortCircuitParameters commonParameters = new ShortCircuitParameters();

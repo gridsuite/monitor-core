@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,18 +36,18 @@ public class ScheduledProcessMetricsService {
     private static final String PROCESS_TYPE_TAG = "processType";
 
     private final ProcessExecutionRepository processExecutionRepository;
-    private final Map<String, AtomicLong> scheduledExecutionsCounts = new HashMap<>();
-    private final Map<String, AtomicLong> currentExecutionsScheduledDurations = new HashMap<>();
-    private final Map<String, AtomicLong> currentExecutionsRunningDurations = new HashMap<>();
+    private final Map<ProcessType, AtomicLong> scheduledExecutionsCounts = new EnumMap<>(ProcessType.class);
+    private final Map<ProcessType, AtomicLong> currentExecutionsScheduledDurations = new EnumMap<>(ProcessType.class);
+    private final Map<ProcessType, AtomicLong> currentExecutionsRunningDurations = new EnumMap<>(ProcessType.class);
 
     public ScheduledProcessMetricsService(ProcessExecutionRepository processExecutionRepository, MeterRegistry registry) {
         this.processExecutionRepository = processExecutionRepository;
         for (ProcessType type : ProcessType.values()) {
-            scheduledExecutionsCounts.put(type.name(), buildCountMetric(registry,
+            scheduledExecutionsCounts.put(type, buildCountMetric(registry,
                 "monitor.business.process.scheduled.count", "Scheduled process execution count", type));
-            currentExecutionsScheduledDurations.put(type.name(), buildDurationMetric(registry,
+            currentExecutionsScheduledDurations.put(type, buildDurationMetric(registry,
                 "monitor.business.process.scheduled.duration", "Elapsed time between scheduled and running status", type));
-            currentExecutionsRunningDurations.put(type.name(), buildDurationMetric(registry,
+            currentExecutionsRunningDurations.put(type, buildDurationMetric(registry,
                 "monitor.business.process.running.duration", "Elapsed time between running and completed status", type));
         }
     }
@@ -71,7 +72,7 @@ public class ScheduledProcessMetricsService {
 
     @Scheduled(fixedRate = 30, timeUnit = TimeUnit.SECONDS)
     public void refreshScheduledCounts() {
-        Map<String, Long> counts = processExecutionRepository.countScheduledByProcessTypeByUserId(AUTOMATIC_USER_ID).stream()
+        Map<ProcessType, Long> counts = processExecutionRepository.countScheduledByProcessTypeByUserId(AUTOMATIC_USER_ID).stream()
             .collect(Collectors.toMap(ProcessTypeCount::processType, ProcessTypeCount::count));
         updateGauges(scheduledExecutionsCounts, counts);
     }
@@ -86,11 +87,11 @@ public class ScheduledProcessMetricsService {
             ProcessStatus.RUNNING, ProcessExecutionEntity::getStartedAt));
     }
 
-    private static void updateGauges(Map<String, AtomicLong> gauges, Map<String, Long> values) {
+    private static void updateGauges(Map<ProcessType, AtomicLong> gauges, Map<ProcessType, Long> values) {
         gauges.forEach((type, gauge) -> gauge.set(values.getOrDefault(type, 0L)));
     }
 
-    private static Map<String, Long> getElapsedTimeByProcessType(List<ProcessExecutionEntity> lastExecutions,
+    private static Map<ProcessType, Long> getElapsedTimeByProcessType(List<ProcessExecutionEntity> lastExecutions,
                                                                  ProcessStatus status,
                                                                  Function<ProcessExecutionEntity, Instant> startTimeGetter) {
         Instant now = Instant.now();

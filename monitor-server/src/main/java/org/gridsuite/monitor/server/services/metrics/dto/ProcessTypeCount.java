@@ -6,5 +6,7 @@
  */
 package org.gridsuite.monitor.server.services.metrics.dto;
 
-public record ProcessTypeCount(String processType, long count) {
+import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
+
+public record ProcessTypeCount(ProcessType processType, long count) {
 }

@@ -103,6 +103,7 @@ public class ProcessExecutionTxService {
                 LOGGER.error("Forbidden status transition for execution {}: {} -> {}, update ignored", execution.getId(), execution.getStatus(), payload.getStatus());
                 return false;
             }
+            clearStepsForRetry(execution, payload.getStatus());
             execution.setStatus(payload.getStatus());
             if (payload.getExecutionEnvName() != null) {
                 execution.setExecutionEnvName(payload.getExecutionEnvName());
@@ -119,6 +120,16 @@ public class ProcessExecutionTxService {
             LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
             return false;
         });
+    }
+
+    private void clearStepsForRetry(ProcessExecutionEntity execution, ProcessStatus requestedStatus) {
+        if (execution.getStatus() == ProcessStatus.RUNNING && requestedStatus == ProcessStatus.RUNNING) {
+            int stepCount = execution.getSteps() != null ? execution.getSteps().size() : 0;
+            LOGGER.info("Execution {} is being retried; clearing {} steps and failure message from the previous attempt",
+                    execution.getId(), stepCount);
+            Optional.ofNullable(execution.getSteps()).ifPresent(List::clear);
+            execution.setFailureMessage(null);
+        }
     }
 
     /**

@@ -40,13 +40,7 @@ public class TaskManager {
     @EventListener
     public synchronized void onContextClosed(ContextClosedEvent event) {
         shuttingDown = true;
-        executions.values().forEach(exec -> {
-            synchronized (exec) {
-                if (exec.future != null) {
-                    exec.future.cancel(true);
-                }
-            }
-        });
+        executions.values().forEach(ExecutionState::cancelFuture);
     }
 
     public synchronized boolean isShuttingDown() {
@@ -121,6 +115,12 @@ public class TaskManager {
 
         private synchronized boolean isCanceled() {
             return canceled;
+        }
+
+        private synchronized void cancelFuture() {
+            if (future != null) {
+                future.cancel(true);
+            }
         }
     }
 }

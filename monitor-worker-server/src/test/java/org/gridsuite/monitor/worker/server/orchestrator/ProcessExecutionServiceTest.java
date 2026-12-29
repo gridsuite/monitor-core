@@ -16,6 +16,7 @@ import org.gridsuite.monitor.commons.types.processexecution.StepStatus;
 import org.gridsuite.monitor.worker.server.clients.MonitorRestClient;
 import org.gridsuite.monitor.worker.server.clients.ReportRestClient;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.WorkerShutdownException;
 import org.gridsuite.monitor.worker.server.core.orchestrator.StepExecutor;
 import org.gridsuite.monitor.worker.server.core.process.Process;
 import org.gridsuite.monitor.worker.server.core.process.ProcessStep;
@@ -295,5 +296,43 @@ class ProcessExecutionServiceTest {
                 update.getStatus() == ProcessStatus.CANCELED &&
                         update.getCompletedAt() != null
         ));
+    }
+
+    @Test
+    void executeProcessShouldPropagateWorkerShutdownExceptionWithoutSendingFailed() {
+        UUID executionId = UUID.randomUUID();
+        ProcessStep<ProcessConfig> step = mockStep("STEP_1");
+        when(processConfig.processType()).thenReturn(ProcessType.SECURITY_ANALYSIS);
+        when(process.getSteps()).thenReturn(List.of(step));
+        doThrow(new WorkerShutdownException()).when(stepExecutor).executeStep(any());
+        ProcessRunMessage<ProcessConfig> runMessage = new ProcessRunMessage<>(executionId, UUID.randomUUID(), processConfig, UUID.randomUUID(), null);
+
+        assertThatThrownBy(() -> processExecutionService.executeProcess(runMessage))
+            .isInstanceOf(WorkerShutdownException.class);
+
+        verify(notificationService).updateExecutionStatus(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(update ->
+            update.getStatus() == ProcessStatus.RUNNING));
+        verify(notificationService, never()).updateExecutionStatus(eq(executionId), any(), argThat(update ->
+            update.getStatus() == ProcessStatus.FAILED));
+    }
+
+    @Test
+    void executeProcessShouldConvertToShutdownExceptionWhenShuttingDown() {
+        UUID executionId = UUID.randomUUID();
+        ProcessStep<ProcessConfig> step = mockStep("STEP_1");
+        when(processConfig.processType()).thenReturn(ProcessType.SECURITY_ANALYSIS);
+        when(process.getSteps()).thenReturn(List.of(step));
+        doAnswer(invocation -> {
+            taskManager.onContextClosed(new org.springframework.context.event.ContextClosedEvent(
+                new org.springframework.context.support.StaticApplicationContext()));
+            throw new RuntimeException("computation error");
+        }).when(stepExecutor).executeStep(any());
+        ProcessRunMessage<ProcessConfig> runMessage = new ProcessRunMessage<>(executionId, UUID.randomUUID(), processConfig, UUID.randomUUID(), null);
+
+        assertThatThrownBy(() -> processExecutionService.executeProcess(runMessage))
+            .isInstanceOf(WorkerShutdownException.class);
+
+        verify(notificationService, never()).updateExecutionStatus(eq(executionId), any(), argThat(update ->
+            update.getStatus() == ProcessStatus.FAILED));
     }
 }

@@ -121,6 +121,50 @@ class ProcessExecutionTxServiceTest {
     }
 
     @Test
+    void updateExecutionShouldClearStepsAndFailureMessageOnRunningToRunningRetry() {
+        ProcessExecutionStepEntity step = ProcessExecutionStepEntity.builder()
+                .id(UUID.randomUUID())
+                .stepType("STEP_1")
+                .status(StepStatus.RUNNING)
+                .build();
+        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+                .id(executionId)
+                .status(ProcessStatus.RUNNING)
+                .failureMessage("previous failure")
+                .steps(new ArrayList<>(List.of(step)))
+                .build();
+        when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+
+        boolean applied = processExecutionTxService.updateExecution(executionId,
+                new ProcessExecutionStatusUpdate(ProcessStatus.RUNNING, "env", Instant.now(), null));
+
+        assertThat(applied).isTrue();
+        assertThat(execution.getSteps()).isEmpty();
+        assertThat(execution.getFailureMessage()).isNull();
+    }
+
+    @Test
+    void updateExecutionShouldNotClearStepsOnNonRetryTransition() {
+        ProcessExecutionStepEntity step = ProcessExecutionStepEntity.builder()
+                .id(UUID.randomUUID())
+                .stepType("STEP_1")
+                .status(StepStatus.RUNNING)
+                .build();
+        ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
+                .id(executionId)
+                .status(ProcessStatus.RUNNING)
+                .steps(new ArrayList<>(List.of(step)))
+                .build();
+        when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
+
+        boolean applied = processExecutionTxService.updateExecution(executionId,
+                new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, "env", null, Instant.now()));
+
+        assertThat(applied).isTrue();
+        assertThat(execution.getSteps()).hasSize(1);
+    }
+
+    @Test
     void updateExecutionStatusShouldUpdateStatusOnly() {
         ProcessExecutionEntity execution = ProcessExecutionEntity.builder()
                 .id(executionId)

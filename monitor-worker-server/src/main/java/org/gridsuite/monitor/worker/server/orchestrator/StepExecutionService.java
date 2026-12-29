@@ -17,6 +17,7 @@ import org.gridsuite.monitor.worker.server.clients.ReportRestClient;
 import org.gridsuite.monitor.worker.server.core.context.ProcessStepExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.StepWithContext;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.WorkerShutdownException;
 import org.gridsuite.monitor.worker.server.core.messaging.Notificator;
 import org.gridsuite.monitor.worker.server.core.orchestrator.StepExecutor;
 import org.slf4j.Logger;
@@ -35,6 +36,7 @@ public class StepExecutionService implements StepExecutor {
 
     private final Notificator notificationService;
     private final ReportRestClient reportRestClient;
+    private final TaskManager taskManager;
 
     private void handleException(ReportNode reportNode, Exception e) {
         boolean isApplicationException = PowsyblException.class.isAssignableFrom(e.getClass());
@@ -54,6 +56,7 @@ public class StepExecutionService implements StepExecutor {
     public <C extends ProcessConfig> void executeStep(StepWithContext<C> stepWithContext) {
         ProcessStepExecutionContext<C> context = stepWithContext.stepExecutionContext();
         StepStatus status = StepStatus.COMPLETED;
+        boolean shouldUpdateStatus = true;
 
         try {
             initializeStep(context);
@@ -64,13 +67,22 @@ public class StepExecutionService implements StepExecutor {
         } catch (ProcessCancelledException e) {
             status = StepStatus.CANCELED;
             throw e;
+        } catch (WorkerShutdownException e) {
+            shouldUpdateStatus = false;
+            throw e;
         } catch (Exception e) {
+            if (taskManager.isShuttingDown()) {
+                shouldUpdateStatus = false;
+                throw new WorkerShutdownException(e);
+            }
             status = StepStatus.FAILED;
             handleException(context.getReportNode(), e);
             throw e;
         } finally {
             sendReportSafely(context);
-            updateStepStatus(context, status);
+            if (shouldUpdateStatus) {
+                updateStepStatus(context, status);
+            }
         }
     }
 

@@ -50,6 +50,9 @@ class StepExecutionServiceTest {
     private ReportRestClient reportRestClient;
 
     @Mock
+    private TaskManager taskManager;
+
+    @Mock
     private ProcessStep<ProcessConfig> processStep;
 
     @Mock
@@ -59,7 +62,7 @@ class StepExecutionServiceTest {
 
     @BeforeEach
     void setUp() {
-        stepExecutionService = new StepExecutionService(notificationService, reportRestClient);
+        stepExecutionService = new StepExecutionService(notificationService, reportRestClient, taskManager);
     }
 
     @Test

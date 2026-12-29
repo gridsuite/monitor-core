@@ -109,7 +109,7 @@ class PccMinRunComputationStepTest {
         return config;
     }
 
-    private void mockShortCircuitParameters(Network network, ShortCircuitParameters commonParameters) {
+    private void mockShortCircuitParameters(ShortCircuitParameters commonParameters) {
         ShortCircuitParametersInfos parametersInfos = ShortCircuitParametersInfos.builder()
             .commonParameters(commonParameters)
             .provider(SC_PROVIDER)
@@ -129,7 +129,7 @@ class PccMinRunComputationStepTest {
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
-        mockShortCircuitParameters(network, commonParameters);
+        mockShortCircuitParameters(commonParameters);
 
         List<String> busesIds = List.of("BUS_1");
         when(pccMinService.extractBusesIdsFromVoltageLevels(network, PCC_MIN_PARAMS_UUID)).thenReturn(busesIds);
@@ -164,7 +164,7 @@ class PccMinRunComputationStepTest {
 
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
-        mockShortCircuitParameters(network, commonParameters);
+        mockShortCircuitParameters(commonParameters);
         ReportNode reportNode = ReportNode.newRootReportNode()
             .withResourceBundles("i18n.reports")
             .withMessageTemplate("test")
@@ -190,7 +190,7 @@ class PccMinRunComputationStepTest {
 
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
-        mockShortCircuitParameters(network, commonParameters);
+        mockShortCircuitParameters(commonParameters);
         ReportNode reportNode = ReportNode.newRootReportNode()
             .withResourceBundles("i18n.reports")
             .withMessageTemplate("test")
@@ -213,7 +213,7 @@ class PccMinRunComputationStepTest {
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
-        mockShortCircuitParameters(network, commonParameters);
+        mockShortCircuitParameters(commonParameters);
 
         List<String> busesIds = List.of("BUS_1");
         when(pccMinService.extractBusesIdsFromVoltageLevels(network, PCC_MIN_PARAMS_UUID)).thenReturn(busesIds);
@@ -243,7 +243,7 @@ class PccMinRunComputationStepTest {
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
-        mockShortCircuitParameters(network, commonParameters);
+        mockShortCircuitParameters(commonParameters);
 
         String debugFileLocation = "debug/file/location";
         when(stepContext.getDebugFileLocation()).thenReturn(debugFileLocation);
@@ -309,7 +309,7 @@ class PccMinRunComputationStepTest {
         when(stepContext.getConfig()).thenReturn(config);
         when(stepContext.getNetwork()).thenReturn(network);
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
-        mockShortCircuitParameters(network, commonParameters);
+        mockShortCircuitParameters(commonParameters);
 
         List<String> busesIds = List.of("BUS_1");
         when(pccMinService.extractBusesIdsFromVoltageLevels(network, PCC_MIN_PARAMS_UUID)).thenReturn(busesIds);

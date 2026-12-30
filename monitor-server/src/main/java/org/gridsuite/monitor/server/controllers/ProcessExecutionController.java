@@ -262,4 +262,19 @@ public class ProcessExecutionController {
         Optional<UUID> deletedExecutionId = processExecutionService.deleteExecution(executionId);
         return deletedExecutionId.isPresent() ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
+
+    @PostMapping("/executions/{executionId}/contingency-study-requests")
+    @Operation(summary = "Create a study from a security analysis execution id")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The study has been created"),
+        @ApiResponse(responseCode = "404", description = "Process execution or process config was not found"),
+        @ApiResponse(responseCode = "400", description = "Process execution is not a security analysis execution")})
+    @PreAuthorize("@authorizationService.canWrite(#parentFolderId)")
+    public ResponseEntity<UUID> createContingencyStudy(
+        @Parameter(description = "Execution UUID") @PathVariable UUID executionId,
+        @Parameter(description = "Parent folder uuid") @RequestParam(name = "parentFolderId") UUID parentFolderId,
+        @Parameter(description = "Study name") @RequestParam(name = "studyName") String studyName) {
+        Optional<UUID> studyUuid = processExecutionService.createContingencyStudy(
+            executionId, parentFolderId, studyName);
+        return studyUuid.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+    }
 }

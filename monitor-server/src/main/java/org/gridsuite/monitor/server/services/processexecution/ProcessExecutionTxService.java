@@ -349,4 +349,8 @@ public class ProcessExecutionTxService {
         processExecutionRepository.save(execution);
         return Optional.of(executionId);
     }
+
+    public Optional<PersistedProcessConfig> getProcessConfig(UUID processConfigId) {
+        return processConfigService.getProcessConfig(processConfigId);
+    }
 }

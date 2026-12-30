@@ -73,6 +73,7 @@ public class StepExecutionService implements StepExecutor {
         } catch (Exception e) {
             if (taskManager.isShuttingDown()) {
                 shouldUpdateStatus = false;
+                handleException(context.getReportNode(), e);
                 throw new WorkerShutdownException(e);
             }
             status = StepStatus.FAILED;

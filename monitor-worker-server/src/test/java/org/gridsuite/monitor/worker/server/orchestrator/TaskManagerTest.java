@@ -1,5 +1,6 @@
 package org.gridsuite.monitor.worker.server.orchestrator;
 
+import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
 import org.gridsuite.monitor.worker.server.core.exceptions.WorkerShutdownException;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.event.ContextClosedEvent;
@@ -32,27 +33,21 @@ class TaskManagerTest {
     }
 
     @Test
-    void runComputationThrowsShutdownOnInterrupt() throws Exception {
+    void runComputationThrowsShutdownOnCancel() throws Exception {
         UUID id = UUID.randomUUID();
         taskManager.registerExecution(id);
         CountDownLatch started = new CountDownLatch(1);
         CompletableFuture<Integer> blocker = new CompletableFuture<>();
 
-        Thread runner = new Thread(() -> {
-            try {
-                taskManager.runComputation(id, () -> {
-                    started.countDown();
-                    return blocker;
-                });
-            } catch (WorkerShutdownException _) {
-                // expected
-            }
-        });
-        runner.start();
+        CompletableFuture<Void> runner = CompletableFuture.runAsync(() ->
+            taskManager.runComputation(id, () -> {
+                started.countDown();
+                return blocker;
+            })
+        );
         assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
-        runner.interrupt();
-        runner.join(2000);
-        assertThat(runner.isAlive()).isFalse();
+        blocker.cancel(true);
+        assertThatThrownBy(runner::join).hasCauseInstanceOf(WorkerShutdownException.class);
     }
 
     @Test
@@ -73,5 +68,24 @@ class TaskManagerTest {
         taskManager.onContextClosed(new ContextClosedEvent(new StaticApplicationContext()));
         assertThat(blocker).isCancelled();
         assertThat(taskManager.isShuttingDown()).isTrue();
+    }
+
+    @Test
+    void userCancelFollowedByContextClosureThrowsCancelled() throws Exception {
+        UUID id = UUID.randomUUID();
+        taskManager.registerExecution(id);
+        CountDownLatch started = new CountDownLatch(1);
+        CompletableFuture<Integer> blocker = new CompletableFuture<>();
+
+        CompletableFuture<Void> runner = CompletableFuture.runAsync(() ->
+            taskManager.runComputation(id, () -> {
+                started.countDown();
+                return blocker;
+            })
+        );
+        assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+        taskManager.cancelTask(id);
+        taskManager.onContextClosed(new ContextClosedEvent(new StaticApplicationContext()));
+        assertThatThrownBy(runner::join).hasCauseInstanceOf(ProcessCancelledException.class);
     }
 }

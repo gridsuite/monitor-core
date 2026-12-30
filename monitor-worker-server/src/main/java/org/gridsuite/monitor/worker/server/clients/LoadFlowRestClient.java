@@ -41,7 +41,9 @@ public class LoadFlowRestClient {
         }
 
         return restClient.get()
-            .uri("/parameters/{loadFlowParametersUuid}/prepared", loadFlowParametersUuid)
+            .uri(uriBuilder -> uriBuilder.path("/parameters/{loadFlowParametersUuid}/prepared")
+                .queryParam("withRatioTapChangers", false)
+                .build(loadFlowParametersUuid))
             .retrieve()
             .body(PreparedLoadFlowParameters.class);
     }

@@ -8,7 +8,6 @@ package org.gridsuite.monitor.worker.server.process.shortcircuit.steps;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
-import org.gridsuite.computation.shortcircuit.ShortCircuitPreprocessor;
 import org.gridsuite.filter.IdentifierListFilter;
 import org.gridsuite.filter.utils.EquipmentType;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,7 @@ class ShortCircuitBusFilterTest {
         assertTrue(expectedBusIds.size() > 1);
         var filter = new IdentifierListFilter(EquipmentType.VOLTAGE_LEVEL, Set.of(voltageLevel.getId()));
 
-        assertEquals(expectedBusIds, Set.copyOf(ShortCircuitPreprocessor.toBusViewIds(filter.evaluate(network))));
+        assertEquals(expectedBusIds, Set.copyOf(ShortCircuitRunComputationStep.toBusViewIds(filter.evaluate(network))));
     }
 
     @Test
@@ -43,6 +42,6 @@ class ShortCircuitBusFilterTest {
         var busBreakerBus = network.getBusBreakerView().getBusStream().findFirst().orElseThrow();
         String expectedId = busBreakerBus.getVoltageLevel().getBusView().getMergedBus(busBreakerBus.getId()).getId();
 
-        assertEquals(List.of(expectedId), ShortCircuitPreprocessor.toBusViewIds(List.of(busBreakerBus)));
+        assertEquals(List.of(expectedId), ShortCircuitRunComputationStep.toBusViewIds(List.of(busBreakerBus)));
     }
 }

@@ -60,7 +60,7 @@ class ShortCircuitRestClientTest {
     @Test
     void getPreparedParameters() throws JsonProcessingException {
         PreparedShortCircuitParameters expectedParameters = new PreparedShortCircuitParameters(
-                "ShortCircuit-provider", new ShortCircuitParameters(), Map.of("nodeCluster", "bus1"));
+                "ShortCircuit-provider", "native-solver", new ShortCircuitParameters(), Map.of("nodeCluster", "bus1"));
 
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(

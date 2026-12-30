@@ -11,7 +11,7 @@ import org.gridsuite.actions.ContingencyListEvaluator;
 import org.gridsuite.actions.dto.contingency.AbstractContingencyList;
 import org.gridsuite.actions.dto.evaluation.ContingencyInfos;
 import org.gridsuite.computation.dto.securityanalysis.PreparedSecurityAnalysisParameters;
-import org.gridsuite.computation.securityanalysis.SecurityAnalysisPreprocessor;
+import org.gridsuite.computation.utils.LimitReductionUtils;
 import org.gridsuite.monitor.worker.server.clients.ActionsRestClient;
 import org.gridsuite.monitor.worker.server.clients.FilterRestClient;
 import org.gridsuite.monitor.worker.server.clients.SecurityAnalysisRestClient;
@@ -52,6 +52,6 @@ public class SecurityAnalysisParametersService {
         List<ContingencyInfos> contingencyInfos = new ArrayList<>();
         persistentContingencyLists.forEach(contingencyList -> contingencyInfos.addAll(evaluator.evaluateContingencyList(contingencyList, network)));
         return new SecurityAnalysisInputData(prepared.parameters(), contingencyInfos,
-                prepared.provider(), SecurityAnalysisPreprocessor.createLimitReductions(prepared.limitReductions()));
+                prepared.provider(), LimitReductionUtils.toPowsyblLimitReductions(prepared.limitReductions()));
     }
 }

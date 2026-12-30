@@ -85,7 +85,7 @@ class ShortCircuitRunComputationStepTest {
     private TaskManager taskManager;
     private UUID executionId;
     private final PreparedShortCircuitParameters prepared = new PreparedShortCircuitParameters(
-            "ShortCircuit-provider", new ShortCircuitParameters(), Map.of());
+            "settings-provider", "native-default-solver", new ShortCircuitParameters(), Map.of());
 
     @BeforeEach
     void setUp() {
@@ -107,7 +107,7 @@ class ShortCircuitRunComputationStepTest {
 
         try (MockedStatic<ShortCircuitAnalysis> analysis = mockStatic(ShortCircuitAnalysis.class)) {
             ShortCircuitAnalysis.Runner runner = mock(ShortCircuitAnalysis.Runner.class);
-            analysis.when(() -> ShortCircuitAnalysis.find(prepared.provider())).thenReturn(runner);
+            analysis.when(() -> ShortCircuitAnalysis.find(prepared.solver())).thenReturn(runner);
             when(runner.runAsync(eq(network), any(), same(prepared.parameters()), any(), any(), any()))
                     .thenReturn(CompletableFuture.completedFuture(result));
 
@@ -134,7 +134,7 @@ class ShortCircuitRunComputationStepTest {
 
         try (MockedStatic<ShortCircuitAnalysis> analysis = mockStatic(ShortCircuitAnalysis.class)) {
             ShortCircuitAnalysis.Runner runner = mock(ShortCircuitAnalysis.Runner.class);
-            analysis.when(() -> ShortCircuitAnalysis.find(prepared.provider())).thenReturn(runner);
+            analysis.when(() -> ShortCircuitAnalysis.find(prepared.solver())).thenReturn(runner);
             when(runner.runAsync(eq(network), any(), same(prepared.parameters()), any(), any(), any()))
                     .thenReturn(CompletableFuture.completedFuture(result));
 
@@ -155,7 +155,7 @@ class ShortCircuitRunComputationStepTest {
         String busId = busbar.getTerminal().getBusView().getBus().getId();
         UUID filterId = UUID.randomUUID();
         var filter = new IdentifierListFilter(EquipmentType.BUSBAR_SECTION, Set.of(busbar.getId()));
-        var parameters = new PreparedShortCircuitParameters("Courcirc", new ShortCircuitParameters(),
+        var parameters = new PreparedShortCircuitParameters("Courcirc", "native-default-solver", new ShortCircuitParameters(),
                 Map.of(ShortCircuitPreprocessor.NODE_CLUSTER_FILTER_IDS, "[{\"filterId\":\"" + filterId + "\"}]"));
         when(stepContext.getNetwork()).thenReturn(network);
         when(stepContext.getProcessExecutionId()).thenReturn(executionId);
@@ -165,7 +165,7 @@ class ShortCircuitRunComputationStepTest {
 
         try (MockedStatic<ShortCircuitAnalysis> analysis = mockStatic(ShortCircuitAnalysis.class)) {
             ShortCircuitAnalysis.Runner runner = mock(ShortCircuitAnalysis.Runner.class);
-            analysis.when(() -> ShortCircuitAnalysis.find(parameters.provider())).thenReturn(runner);
+            analysis.when(() -> ShortCircuitAnalysis.find(parameters.solver())).thenReturn(runner);
             when(runner.runAsync(eq(network), any(), same(parameters.parameters()), any(), any(), any()))
                     .thenReturn(CompletableFuture.completedFuture(result));
 
@@ -177,17 +177,53 @@ class ShortCircuitRunComputationStepTest {
     }
 
     @Test
-    void stopsWhenNodeClusterFilterCannotBeResolved() {
+    void continuesWhenNodeClusterFilterServiceFails() {
         UUID filterId = UUID.randomUUID();
-        var parameters = new PreparedShortCircuitParameters("Courcirc", new ShortCircuitParameters(),
+        var parameters = new PreparedShortCircuitParameters("Courcirc", "native-default-solver", new ShortCircuitParameters(),
                 Map.of(ShortCircuitPreprocessor.NODE_CLUSTER_FILTER_IDS, "[{\"filterId\":\"" + filterId + "\"}]"));
-        when(stepContext.getNetwork()).thenReturn(EurostagTutorialExample1Factory.create());
+        Network network = EurostagTutorialExample1Factory.create();
+        when(stepContext.getNetwork()).thenReturn(network);
+        when(stepContext.getProcessExecutionId()).thenReturn(executionId);
         when(shortCircuitRestClient.getPreparedParameters(PARAMS_UUID)).thenReturn(parameters);
-        IllegalStateException failure = new IllegalStateException("filter service unavailable");
-        when(filterRestClient.getStandaloneFilters(List.of(filterId))).thenThrow(failure);
+        when(filterRestClient.getStandaloneFilters(List.of(filterId))).thenThrow(new IllegalStateException("filter service unavailable"));
+        ShortCircuitAnalysisResult result = resultWithoutMissingData();
 
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> step.execute(stepContext)));
-        verify(shortCircuitRestClient, never()).saveEnrichedResult(any(), any());
+        try (MockedStatic<ShortCircuitAnalysis> analysis = mockStatic(ShortCircuitAnalysis.class)) {
+            ShortCircuitAnalysis.Runner runner = mock(ShortCircuitAnalysis.Runner.class);
+            analysis.when(() -> ShortCircuitAnalysis.find(parameters.solver())).thenReturn(runner);
+            when(runner.runAsync(eq(network), any(), same(parameters.parameters()), any(), any(), any()))
+                    .thenReturn(CompletableFuture.completedFuture(result));
+
+            step.execute(stepContext);
+
+            verify(runner).runAsync(eq(network), any(), same(parameters.parameters()), any(), any(), any());
+        }
+        verify(shortCircuitRestClient).saveEnrichedResult(any(), any());
+    }
+
+    @Test
+    void missingNodeClusterFilterIsIgnoredLikeNativeServer() {
+        UUID filterId = UUID.randomUUID();
+        Network network = EurostagTutorialExample1Factory.create();
+        var parameters = new PreparedShortCircuitParameters("Courcirc", "native-default-solver", new ShortCircuitParameters(),
+                Map.of(ShortCircuitPreprocessor.NODE_CLUSTER_FILTER_IDS, "[{\"filterId\":\"" + filterId + "\"}]"));
+        when(stepContext.getNetwork()).thenReturn(network);
+        when(stepContext.getProcessExecutionId()).thenReturn(executionId);
+        when(shortCircuitRestClient.getPreparedParameters(PARAMS_UUID)).thenReturn(parameters);
+        when(filterRestClient.getStandaloneFilters(List.of(filterId))).thenReturn(Map.of());
+        ShortCircuitAnalysisResult result = resultWithoutMissingData();
+
+        try (MockedStatic<ShortCircuitAnalysis> analysis = mockStatic(ShortCircuitAnalysis.class)) {
+            ShortCircuitAnalysis.Runner runner = mock(ShortCircuitAnalysis.Runner.class);
+            analysis.when(() -> ShortCircuitAnalysis.find(parameters.solver())).thenReturn(runner);
+            when(runner.runAsync(eq(network), any(), same(parameters.parameters()), any(), any(), any()))
+                    .thenReturn(CompletableFuture.completedFuture(result));
+
+            step.execute(stepContext);
+
+            verify(runner).runAsync(eq(network), argThat(faults -> faults.size() == network.getBusView().getBusStream().count()),
+                    same(parameters.parameters()), any(), any(), any());
+        }
     }
 
     @Test
@@ -221,7 +257,7 @@ class ShortCircuitRunComputationStepTest {
         ShortCircuitAnalysisResult result = resultWithoutMissingData();
         try (MockedStatic<ShortCircuitAnalysis> analysis = mockStatic(ShortCircuitAnalysis.class)) {
             ShortCircuitAnalysis.Runner runner = mock(ShortCircuitAnalysis.Runner.class);
-            analysis.when(() -> ShortCircuitAnalysis.find(prepared.provider())).thenReturn(runner);
+            analysis.when(() -> ShortCircuitAnalysis.find(prepared.solver())).thenReturn(runner);
             when(runner.runAsync(eq(network), any(), same(prepared.parameters()), any(), any(), any()))
                     .thenReturn(CompletableFuture.completedFuture(result));
 

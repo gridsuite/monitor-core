@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowResultImpl;
+import com.powsybl.openloadflow.OpenLoadFlowParameters;
 import org.gridsuite.computation.dto.loadflow.EnrichedLoadFlowResult;
 import org.gridsuite.computation.dto.loadflow.PreparedLoadFlowParameters;
 import org.gridsuite.monitor.worker.server.config.MonitorWorkerConfig;
@@ -59,11 +60,13 @@ class LoadFlowRestClientTest {
 
     @Test
     void getPreparedParameters() throws JsonProcessingException {
-        PreparedLoadFlowParameters expectedParameters = new PreparedLoadFlowParameters("OpenLoadFlow", new LoadFlowParameters());
+        LoadFlowParameters parameters = new LoadFlowParameters();
+        OpenLoadFlowParameters.create(parameters).setPlausibleActivePowerLimit(5000.0);
+        PreparedLoadFlowParameters expectedParameters = new PreparedLoadFlowParameters("OpenLoadFlow", parameters);
 
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://loadflow-server/v1/parameters/" + PARAMETERS_UUID + "/prepared"))
+                "http://loadflow-server/v1/parameters/" + PARAMETERS_UUID + "/prepared?withRatioTapChangers=false"))
             .andRespond(MockRestResponseCreators.withSuccess()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(objectMapper.writeValueAsString(expectedParameters)));
@@ -71,13 +74,14 @@ class LoadFlowRestClientTest {
         PreparedLoadFlowParameters result = loadFlowRestClient.getPreparedParameters(PARAMETERS_UUID);
 
         assertThat(result).usingRecursiveComparison().isEqualTo(expectedParameters);
+        assertThat(result.parameters().getExtension(OpenLoadFlowParameters.class).getPlausibleActivePowerLimit()).isEqualTo(5000.0);
     }
 
     @Test
     void getPreparedParametersNotFound() {
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://loadflow-server/v1/parameters/" + PARAMETERS_ERROR_UUID + "/prepared"))
+                "http://loadflow-server/v1/parameters/" + PARAMETERS_ERROR_UUID + "/prepared?withRatioTapChangers=false"))
             .andRespond(MockRestResponseCreators.withServerError());
 
         assertThatThrownBy(() -> loadFlowRestClient.getPreparedParameters(PARAMETERS_ERROR_UUID))

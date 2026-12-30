@@ -11,8 +11,11 @@ import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.commons.report.TypedValue;
 import com.powsybl.computation.local.LocalComputationManager;
+import com.powsybl.iidm.network.Bus;
+import com.powsybl.iidm.network.BusbarSection;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.shortcircuit.Fault;
 import com.powsybl.shortcircuit.ShortCircuitAnalysis;
 import com.powsybl.shortcircuit.ShortCircuitAnalysisResult;
@@ -35,10 +38,13 @@ import org.gridsuite.monitor.worker.server.process.shortcircuit.ShortCircuitStep
 import org.gridsuite.monitor.worker.server.services.FileService;
 import org.gridsuite.monitor.worker.server.services.S3Service;
 import org.gridsuite.monitor.worker.server.utils.S3PathResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +56,7 @@ import java.util.stream.Collectors;
 @Component
 public class ShortCircuitRunComputationStep extends AbstractProcessStep<ShortCircuitConfig> {
     private static final String DEBUG_FILENAME_PREFIX = "debug";
+    private static final Logger LOGGER = LoggerFactory.getLogger(ShortCircuitRunComputationStep.class);
 
     private final ShortCircuitRestClient shortCircuitRestClient;
     private final FilterRestClient filterRestClient;
@@ -78,15 +85,24 @@ public class ShortCircuitRunComputationStep extends AbstractProcessStep<ShortCir
         Network network = context.getNetwork();
         java.util.Objects.requireNonNull(network);
         PreparedShortCircuitParameters response = shortCircuitRestClient.getPreparedParameters(context.getConfig().shortCircuitParametersUuid());
-        Map<String, String> specificParameters = ShortCircuitPreprocessor.normalizeSpecificParameters(response.specificParameters(), objectMapper,
-                filterIds -> resolveFilterIds(filterIds, network), filterIds -> resolveBusFilterIds(filterIds, network));
-        ShortCircuitParameters parameters = ShortCircuitPreprocessor.prepareParameters(response.parameters(), specificParameters, response.provider());
-        PreparedShortCircuitParameters prepared = new PreparedShortCircuitParameters(response.provider(), parameters, specificParameters);
-        if (context.getDebugFileLocation() == null) {
-            runComputation(context, network, prepared);
-        } else {
-            runComputationWithDebug(context, network, prepared);
+        Map<String, String> specificParameters = response.specificParameters() == null ? null : new HashMap<>(response.specificParameters());
+        try {
+            ShortCircuitPreprocessor.normalizeSpecificParametersInPlace(specificParameters, objectMapper,
+                    filterIds -> resolveFilterIds(filterIds, network), filterIds -> resolveBusFilterIds(filterIds, network));
+        } catch (Exception exception) {
+            LOGGER.info("Could not normalize specific parameters for powerElectronicsClusters", exception);
         }
+        ShortCircuitParameters parameters = response.parameters();
+        ShortCircuitPreprocessor.prepareSpecificParameters(parameters, specificParameters, response.provider());
+        if (context.getDebugFileLocation() == null) {
+            runComputation(context, network, effectiveSolver(response), response.provider(), parameters, specificParameters);
+        } else {
+            runComputationWithDebug(context, network, effectiveSolver(response), response.provider(), parameters, specificParameters);
+        }
+    }
+
+    private static String effectiveSolver(PreparedShortCircuitParameters response) {
+        return java.util.Objects.requireNonNull(response.solver(), "Prepared short circuit parameters are missing the solver");
     }
 
     private Map<UUID, List<String>> resolveFilterIds(List<UUID> filterIds, Network network) {
@@ -98,31 +114,48 @@ public class ShortCircuitRunComputationStep extends AbstractProcessStep<ShortCir
     private Map<UUID, List<String>> resolveBusFilterIds(List<UUID> filterIds, Network network) {
         return filterRestClient.getStandaloneFilters(filterIds).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey,
-                        entry -> ShortCircuitPreprocessor.toBusViewIds(entry.getValue().evaluate(network))));
+                        entry -> toBusViewIds(entry.getValue().evaluate(network))));
     }
 
-    private void runComputationWithDebug(ProcessStepExecutionContext<ShortCircuitConfig> context, Network network,
-                                         PreparedShortCircuitParameters prepared) {
+    static List<String> toBusViewIds(List<Identifiable<?>> identifiables) {
+        return identifiables.stream().flatMap(identifiable -> {
+            if (identifiable instanceof VoltageLevel voltageLevel) {
+                return voltageLevel.getBusView().getBusStream();
+            }
+            if (identifiable instanceof BusbarSection busbarSection) {
+                return java.util.stream.Stream.ofNullable(busbarSection.getTerminal().getBusView().getBus());
+            }
+            if (identifiable instanceof Bus bus) {
+                Bus busView = bus.getVoltageLevel().getBusView().getBus(bus.getId());
+                return java.util.stream.Stream.ofNullable(busView != null ? busView : bus.getVoltageLevel().getBusView().getMergedBus(bus.getId()));
+            }
+            throw new PowsyblException("Node cluster filter must select voltage levels, buses or busbar sections: " + identifiable.getId());
+        }).map(Bus::getId).distinct().toList();
+    }
+
+    private void runComputationWithDebug(ProcessStepExecutionContext<ShortCircuitConfig> context, Network network, String solver, String provider,
+                                         ShortCircuitParameters parameters, Map<String, String> specificParameters) {
         fileService.withDebugDir(context.getProcessStepType(), debugDir -> {
             try {
-                prepared.parameters().setDebugDir(debugDir.toString());
-                runComputation(context, network, prepared);
+                parameters.setDebugDir(debugDir.toString());
+                runComputation(context, network, solver, provider, parameters, specificParameters);
             } finally {
                 saveDebugFiles(context, debugDir);
             }
         });
     }
 
-    private void runComputation(ProcessStepExecutionContext<ShortCircuitConfig> context, Network network,
-                                PreparedShortCircuitParameters prepared) {
-        List<Fault> faults = ShortCircuitPreprocessor.createAllBusFaults(network, prepared.specificParameters());
+    private void runComputation(ProcessStepExecutionContext<ShortCircuitConfig> context, Network network, String solver, String provider,
+                                ShortCircuitParameters parameters, Map<String, String> specificParameters) {
+        List<Fault> faults = ShortCircuitPreprocessor.createAllBusFaults(network, specificParameters);
         checkInconsistentVoltageLevels(network, context.getReportNode());
+        var limits = ShortCircuitPostprocessor.getShortCircuitLimits(network, faults);
 
         ShortCircuitAnalysisResult result = taskManager.runComputation(context.getProcessExecutionId(),
-                () -> ShortCircuitAnalysis.find(prepared.provider()).runAsync(
-                        network, faults, prepared.parameters(), LocalComputationManager.getDefault(), List.of(), context.getReportNode()));
+                () -> ShortCircuitAnalysis.find(solver).runAsync(
+                        network, faults, parameters, LocalComputationManager.getDefault(), List.of(), context.getReportNode()));
         ResultInfos resultInfos = new ResultInfos(UUID.randomUUID(), ResultType.SHORT_CIRCUIT);
-        var enrichedResult = ShortCircuitPostprocessor.process(result, network, null);
+        var enrichedResult = ShortCircuitPostprocessor.process(result, null, limits);
         shortCircuitRestClient.saveEnrichedResult(resultInfos.resultUUID(), enrichedResult);
         context.setResultInfos(resultInfos);
         if (ShortCircuitPostprocessor.hasNoShortCircuitData(enrichedResult.result())) {

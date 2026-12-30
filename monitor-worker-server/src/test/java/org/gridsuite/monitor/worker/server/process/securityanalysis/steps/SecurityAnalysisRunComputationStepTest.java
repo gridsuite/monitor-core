@@ -16,6 +16,7 @@ import com.powsybl.security.SecurityAnalysisParameters;
 import com.powsybl.security.SecurityAnalysisReport;
 import com.powsybl.security.SecurityAnalysisResult;
 import com.powsybl.security.SecurityAnalysisRunParameters;
+import com.powsybl.security.limitreduction.LimitReduction;
 import com.powsybl.security.results.PreContingencyResult;
 import org.gridsuite.actions.dto.evaluation.ContingencyInfos;
 import org.gridsuite.computation.dto.securityanalysis.EnrichedSecurityAnalysisResultDTO;
@@ -106,7 +107,8 @@ class SecurityAnalysisRunComputationStepTest {
         Network network = mock(Network.class);
         Contingency contingency = new Contingency("NHV1_NHV2_1", "NHV1_NHV2_1", List.of(new LineContingency("NHV1_NHV2_1")));
         ContingencyInfos contingencyInfo = new ContingencyInfos(contingency.getId(), contingency, Set.of("missing"), Set.of("disconnected"));
-        SecurityAnalysisInputData inputData = new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(contingencyInfo), "OpenLoadFlow", List.of());
+        List<LimitReduction> limitReductions = List.of(mock(LimitReduction.class));
+        SecurityAnalysisInputData inputData = new SecurityAnalysisInputData(new SecurityAnalysisParameters(), List.of(contingencyInfo), "OpenLoadFlow", limitReductions);
         when(stepContext.getNetwork()).thenReturn(network);
         when(stepContext.getProcessReportId()).thenReturn(UUID.randomUUID());
         when(securityAnalysisParametersService.buildSecurityAnalysisInputData(PARAMS_UUID, LOADFLOW_PARAMS_UUID, network))
@@ -140,7 +142,10 @@ class SecurityAnalysisRunComputationStepTest {
 
             runComputationStep.execute(stepContext);
 
-            verify(runner).runAsync(eq(network), eq(List.of(contingency)), any(SecurityAnalysisRunParameters.class));
+            verify(runner).runAsync(eq(network), eq(List.of(contingency)), argThat(runParameters ->
+                    runParameters.getSecurityAnalysisParameters() == inputData.securityAnalysisParameters()
+                            && runParameters.getLimitReductions() == limitReductions
+                            && runParameters.getFilter() != null));
         }
 
         String stepType = runComputationStep.getType().getName();

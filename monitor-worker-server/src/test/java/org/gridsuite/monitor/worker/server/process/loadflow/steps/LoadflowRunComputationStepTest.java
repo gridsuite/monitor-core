@@ -105,7 +105,7 @@ class LoadflowRunComputationStepTest {
 
             verify(runner).runAsync(eq(network), argThat((LoadFlowRunParameters params) ->
                     params.getLoadFlowParameters() == loadflowParameters.parameters()
-                            && !params.getLoadFlowParameters().isTransformerVoltageControlOn()));
+                            && params.getLoadFlowParameters().isTransformerVoltageControlOn()));
         }
 
         String stepType = runComputationStep.getType().getName();

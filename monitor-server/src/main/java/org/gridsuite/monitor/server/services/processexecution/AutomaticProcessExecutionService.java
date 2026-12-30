@@ -23,7 +23,7 @@ import java.util.UUID;
 @Service
 public class AutomaticProcessExecutionService {
     private static final Logger LOGGER = LoggerFactory.getLogger(AutomaticProcessExecutionService.class);
-    private static final String AUTOMATIC_USER_ID = "Automatic";
+    public static final String AUTOMATIC_USER_ID = "Automatic";
     private static final List<ProcessType> PROCESS_TYPES = List.of(
         ProcessType.SECURITY_ANALYSIS,
         ProcessType.SHORT_CIRCUIT,

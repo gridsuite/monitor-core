@@ -10,7 +10,9 @@ import org.gridsuite.monitor.commons.types.processexecution.ProcessExecutionTrig
 import org.gridsuite.monitor.commons.types.processexecution.ProcessStatus;
 import org.gridsuite.monitor.commons.types.processexecution.ProcessType;
 import org.gridsuite.monitor.server.entities.processexecution.ProcessExecutionEntity;
+import org.gridsuite.monitor.server.services.metrics.dto.ProcessTypeCount;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -30,4 +32,28 @@ public interface ProcessExecutionRepository extends JpaRepository<ProcessExecuti
     List<ProcessExecutionEntity> findTop3ByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(ProcessType type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
 
     Optional<ProcessExecutionEntity> findFirstByTypeAndTriggerTypeAndStatusOrderByScheduledAtDesc(ProcessType type, ProcessExecutionTriggerType triggerType, ProcessStatus status);
+
+    @Query(value = """
+            SELECT pe.type AS processType, COUNT(pe) AS count
+                FROM ProcessExecutionEntity pe
+                WHERE pe.status = 'SCHEDULED'
+                GROUP BY pe.type
+        """)
+    List<ProcessTypeCount> countScheduledByProcessTypeByUserId(String userId);
+
+    @Query(value = """
+        SELECT DISTINCT ON (execution.type) execution.*
+        FROM process_execution execution
+        WHERE execution.user_id = :userId
+        ORDER BY execution.type, execution.scheduled_at DESC
+        """, nativeQuery = true)
+    List<ProcessExecutionEntity> findLastScheduledAtExecutionsByProcessTypeByUserId(String userId);
+
+    @Query(value = """
+        SELECT DISTINCT ON (execution.type) execution.*
+        FROM process_execution execution
+        WHERE execution.user_id = :userId
+        ORDER BY execution.type, execution.started_at DESC
+        """, nativeQuery = true)
+    List<ProcessExecutionEntity> findLastStartedAtExecutionsByProcessTypeByUserId(String userId);
 }

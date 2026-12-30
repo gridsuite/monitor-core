@@ -24,6 +24,7 @@ import org.gridsuite.monitor.server.dto.report.Report;
 import org.gridsuite.monitor.server.dto.report.ReportPage;
 import org.gridsuite.monitor.server.messaging.FrontendNotificationService;
 import org.gridsuite.monitor.server.messaging.WorkerNotificationService;
+import org.gridsuite.monitor.server.services.metrics.CompletedExecutionMetricsService;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.gridsuite.monitor.server.services.result.ResultService;
 import org.gridsuite.monitor.server.services.useridentity.UserIdentityService;
@@ -58,6 +59,7 @@ public class ProcessExecutionService {
     private final ResultService resultService;
     private final S3RestClient s3RestClient;
     private final UserIdentityService userIdentityService;
+    private final CompletedExecutionMetricsService completedExecutionMetricsService;
 
     public ProcessExecutionService(ProcessExecutionTxService processExecutionTxService,
                                    FrontendNotificationService frontendNotificationService,
@@ -65,7 +67,8 @@ public class ProcessExecutionService {
                                    ReportRestClient reportRestClient,
                                    ResultService resultService,
                                    S3RestClient s3RestClient,
-                                   UserIdentityService userIdentityService) {
+                                   UserIdentityService userIdentityService,
+                                   CompletedExecutionMetricsService completedExecutionMetricsService) {
         this.processExecutionTxService = processExecutionTxService;
         this.frontendNotificationService = frontendNotificationService;
         this.workerNotificationService = workerNotificationService;
@@ -73,6 +76,7 @@ public class ProcessExecutionService {
         this.resultService = resultService;
         this.s3RestClient = s3RestClient;
         this.userIdentityService = userIdentityService;
+        this.completedExecutionMetricsService = completedExecutionMetricsService;
     }
 
     public Optional<UUID> executeProcess(
@@ -116,6 +120,8 @@ public class ProcessExecutionService {
             processExecutionTxService.getProcessDeletionInfos(executionId).ifPresent(infos -> cleanExecutions(List.of(infos)));
             processExecutionTxService.deleteExecutionSteps(executionId);
             processExecutionTxService.clearResourceReferences(executionId);
+        } else if (payload.getStatus() == ProcessStatus.COMPLETED) {
+            completedExecutionMetricsService.recordMetricsIfAutomaticUser(executionId, processType);
         }
         frontendNotificationService.sendProcessUpdatedMessage(PROCESS_EXECUTION_UPDATED, executionId, processType);
     }

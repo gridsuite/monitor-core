@@ -35,7 +35,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -134,7 +133,7 @@ class ProcessExecutionServiceTest {
     }
 
     @Test
-    void executeProcessShouldSkipRemainingStepsAndSendFailedStatusWhenFirstStepFails() {
+    void executeProcessShouldSkipRemainingStepsAndPropagateFailureWithoutPublishingFailed() {
         UUID executionId = UUID.randomUUID();
         UUID caseUuid = UUID.randomUUID();
         UUID reportId = UUID.randomUUID();
@@ -147,8 +146,8 @@ class ProcessExecutionServiceTest {
         when(process.getSteps()).thenReturn(List.of(step1, step2, step3));
         ProcessRunMessage<ProcessConfig> runMessage = new ProcessRunMessage<>(executionId, caseUuid, processConfig, reportId, null);
 
-        assertThrows(RuntimeException.class,
-                () -> processExecutionService.executeProcess(runMessage));
+        assertThatThrownBy(() -> processExecutionService.executeProcess(runMessage))
+                .isSameAs(stepException);
 
         verify(reportRestClient, times(1)).sendReport(any(UUID.class), any(ReportNode.class));
         verify(stepExecutor).executeStep(argThat(stepWithContext -> stepWithContext.step() == step1));
@@ -180,11 +179,6 @@ class ProcessExecutionServiceTest {
                         steps.get(1).getStepType().equals("STEP_3") &&
                         steps.get(1).getStepOrder() == 2
         ));
-        inOrder.verify(notificationService).updateExecutionStatus(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(update ->
-            update.getStatus() == ProcessStatus.FAILED &&
-            update.getCompletedAt() != null
-        ));
-
         verifyNoMoreInteractions(notificationService);
     }
 

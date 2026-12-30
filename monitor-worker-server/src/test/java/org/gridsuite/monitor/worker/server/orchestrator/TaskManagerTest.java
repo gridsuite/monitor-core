@@ -8,7 +8,9 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,6 +69,29 @@ class TaskManagerTest {
             assertThat(runner.get(1, TimeUnit.SECONDS)).isTrue();
         } finally {
             releaseSupplier.countDown();
+        }
+    }
+
+    @Test
+    void interruptingListenerDoesNotCancelComputation() throws Exception {
+        UUID id = UUID.randomUUID();
+        taskManager.registerExecution(id);
+        CountDownLatch started = new CountDownLatch(1);
+        CompletableFuture<Integer> computation = new CompletableFuture<>();
+        FutureTask<Integer> result = new FutureTask<>(() -> taskManager.runComputation(id, () -> {
+            started.countDown();
+            return computation;
+        }));
+        Thread listener = Thread.startVirtualThread(result);
+
+        try {
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            listener.interrupt();
+            assertThatThrownBy(() -> result.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            assertThat(computation.complete(1)).isTrue();
+            assertThat(result.get(5, TimeUnit.SECONDS)).isEqualTo(1);
+        } finally {
+            computation.cancel(true);
         }
     }
 

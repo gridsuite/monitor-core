@@ -93,9 +93,6 @@ public class ProcessExecutionService implements ProcessExecutor {
                 updateExecutionStatus(context, ProcessStatus.COMPLETED);
             } catch (ProcessCancelledException _) {
                 updateExecutionStatus(context, ProcessStatus.CANCELED);
-            } catch (Exception e) {
-                updateExecutionStatus(context, ProcessStatus.FAILED);
-                throw e;
             }
         } finally {
             taskManager.unregisterExecution(runMessage.executionId());

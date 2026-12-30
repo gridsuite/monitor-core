@@ -7,7 +7,7 @@
 package org.gridsuite.monitor.worker.server.clients;
 
 import org.gridsuite.computation.dto.securityanalysis.EnrichedSecurityAnalysisResultDTO;
-import org.gridsuite.monitor.worker.server.dto.parameters.securityanalysis.SecurityAnalysisParametersValues;
+import org.gridsuite.computation.dto.securityanalysis.PreparedSecurityAnalysisParameters;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -44,11 +44,13 @@ public class SecurityAnalysisRestClient {
             .toBodilessEntity();
     }
 
-    public SecurityAnalysisParametersValues getParameters(UUID securityAnalysisParametersUuid) {
+    public PreparedSecurityAnalysisParameters getPreparedParameters(UUID securityAnalysisParametersUuid, UUID loadFlowParametersUuid) {
         return restClient.get()
-            .uri("/parameters/{securityAnalysisParametersUuid}",
-                securityAnalysisParametersUuid)
+            .uri(uriBuilder -> uriBuilder.path("/parameters/prepared")
+                .queryParamIfPresent("securityAnalysisParametersUuid", java.util.Optional.ofNullable(securityAnalysisParametersUuid))
+                .queryParam("loadFlowParametersUuid", loadFlowParametersUuid)
+                .build())
             .retrieve()
-            .body(SecurityAnalysisParametersValues.class);
+            .body(PreparedSecurityAnalysisParameters.class);
     }
 }

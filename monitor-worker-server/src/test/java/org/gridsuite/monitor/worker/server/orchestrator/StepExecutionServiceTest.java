@@ -16,6 +16,8 @@ import org.gridsuite.monitor.worker.server.core.context.ProcessExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.ProcessStepExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.StepWithContext;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.ProcessStepBusinessErrorCode;
+import org.gridsuite.monitor.worker.server.core.exceptions.ProcessStepBusinessException;
 import org.gridsuite.monitor.worker.server.core.process.ProcessStep;
 import org.gridsuite.monitor.worker.server.core.process.ProcessStepType;
 import org.gridsuite.monitor.worker.server.messaging.NotificationService;
@@ -32,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -160,6 +163,26 @@ class StepExecutionServiceTest {
 
         // Verify report was sent on failure
         verify(reportRestClient).sendReportChildren(any(UUID.class), any(ReportNode.class));
+    }
+
+    @Test
+    void executeStepIncludesBusinessCodeInFailureReport() {
+        UUID executionId = UUID.randomUUID();
+        UUID processReportId = UUID.randomUUID();
+        when(processStepType.getName()).thenReturn("FAILING_STEP");
+        ProcessStepExecutionContext<ProcessConfig> context = createStepExecutionContext(executionId, processReportId, 2);
+        ProcessStepBusinessException stepException = new ProcessStepBusinessException(
+                ProcessStepBusinessErrorCode.SHORT_CIRCUIT_MISSING_EXTENSION_DATA, "Missing short-circuit extension data");
+        doThrow(stepException).when(processStep).execute(context);
+
+        assertSame(stepException, assertThrows(ProcessStepBusinessException.class,
+                () -> stepExecutionService.executeStep(new StepWithContext<>(processStep, context))));
+
+        assertTrue(ReportTestUtils.assertMessageFoundFromReporter(
+                "shortcircuit.missingExtensionData: Missing short-circuit extension data",
+                "monitor.worker.server.step.businessError", context.getReportNode()));
+        verify(notificationService).updateStepStatus(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(step -> step.getStatus() == StepStatus.FAILED));
+        verify(reportRestClient).sendReportChildren(processReportId, context.getReportNode());
     }
 
     @Test

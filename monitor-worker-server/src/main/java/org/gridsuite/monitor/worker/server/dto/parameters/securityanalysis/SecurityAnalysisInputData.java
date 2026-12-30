@@ -6,8 +6,9 @@
  */
 package org.gridsuite.monitor.worker.server.dto.parameters.securityanalysis;
 
-import com.powsybl.contingency.Contingency;
 import com.powsybl.security.SecurityAnalysisParameters;
+import com.powsybl.security.limitreduction.LimitReduction;
+import org.gridsuite.actions.dto.evaluation.ContingencyInfos;
 
 import java.util.List;
 
@@ -16,7 +17,8 @@ import java.util.List;
  */
 public record SecurityAnalysisInputData(
     SecurityAnalysisParameters securityAnalysisParameters,
-    List<Contingency> contingencies,
-    String provider
+    List<ContingencyInfos> contingencyInfos,
+    String provider,
+    List<LimitReduction> limitReductions
 ) {
 }

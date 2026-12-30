@@ -10,8 +10,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.security.SecurityAnalysisResult;
 import org.gridsuite.computation.dto.securityanalysis.EnrichedSecurityAnalysisResultDTO;
+import org.gridsuite.computation.dto.securityanalysis.PreparedSecurityAnalysisParameters;
 import org.gridsuite.monitor.worker.server.config.MonitorWorkerConfig;
-import org.gridsuite.monitor.worker.server.dto.parameters.securityanalysis.SecurityAnalysisParametersValues;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +41,7 @@ class SecurityAnalysisRestClientTest {
     private static final UUID RESULT_UUID = UUID.randomUUID();
     private static final UUID PARAMETERS_UUID = UUID.randomUUID();
     private static final UUID PARAMETERS_ERROR_UUID = UUID.randomUUID();
+    private static final UUID LOAD_FLOW_PARAMETERS_UUID = UUID.randomUUID();
 
     @Autowired
     private SecurityAnalysisRestClient securityAnalysisRestClient;
@@ -87,35 +88,32 @@ class SecurityAnalysisRestClientTest {
     }
 
     @Test
-    void getParameters() throws JsonProcessingException {
-        SecurityAnalysisParametersValues expectedParameters = SecurityAnalysisParametersValues.builder()
-            .flowProportionalThreshold(0.1)
-            .lowVoltageProportionalThreshold(0.05)
-            .highVoltageProportionalThreshold(0.05)
-            .lowVoltageAbsoluteThreshold(10.0)
-            .highVoltageAbsoluteThreshold(10.0)
-            .build();
+    void getPreparedParameters() throws JsonProcessingException {
+        PreparedSecurityAnalysisParameters expectedParameters = new PreparedSecurityAnalysisParameters(
+                "OpenLoadFlow", new com.powsybl.security.SecurityAnalysisParameters(), List.of(), List.of());
 
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://security-analysis-server/v1/parameters/" + PARAMETERS_UUID))
+                "http://security-analysis-server/v1/parameters/prepared?securityAnalysisParametersUuid=" + PARAMETERS_UUID
+                        + "&loadFlowParametersUuid=" + LOAD_FLOW_PARAMETERS_UUID))
             .andRespond(MockRestResponseCreators.withSuccess()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(objectMapper.writeValueAsString(expectedParameters)));
 
-        SecurityAnalysisParametersValues result = securityAnalysisRestClient.getParameters(PARAMETERS_UUID);
+        PreparedSecurityAnalysisParameters result = securityAnalysisRestClient.getPreparedParameters(PARAMETERS_UUID, LOAD_FLOW_PARAMETERS_UUID);
 
         assertThat(result).usingRecursiveComparison().isEqualTo(expectedParameters);
     }
 
     @Test
-    void getParametersNotFound() {
+    void getPreparedParametersNotFound() {
         server.expect(MockRestRequestMatchers.method(HttpMethod.GET))
             .andExpect(MockRestRequestMatchers.requestTo(
-                "http://security-analysis-server/v1/parameters/" + PARAMETERS_ERROR_UUID))
+                "http://security-analysis-server/v1/parameters/prepared?securityAnalysisParametersUuid=" + PARAMETERS_ERROR_UUID
+                        + "&loadFlowParametersUuid=" + LOAD_FLOW_PARAMETERS_UUID))
             .andRespond(MockRestResponseCreators.withServerError());
 
-        assertThatThrownBy(() -> securityAnalysisRestClient.getParameters(PARAMETERS_ERROR_UUID))
+        assertThatThrownBy(() -> securityAnalysisRestClient.getPreparedParameters(PARAMETERS_ERROR_UUID, LOAD_FLOW_PARAMETERS_UUID))
             .isInstanceOf(HttpServerErrorException.InternalServerError.class);
     }
 }

@@ -17,6 +17,7 @@ import org.gridsuite.monitor.worker.server.clients.ReportRestClient;
 import org.gridsuite.monitor.worker.server.core.context.ProcessStepExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.StepWithContext;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.ProcessStepBusinessException;
 import org.gridsuite.monitor.worker.server.core.messaging.Notificator;
 import org.gridsuite.monitor.worker.server.core.orchestrator.StepExecutor;
 import org.slf4j.Logger;
@@ -43,11 +44,20 @@ public class StepExecutionService implements StepExecutor {
         }
         String errorMessage = isApplicationException ? e.getMessage() : "Technical error: " + e;
 
-        reportNode.newReportNode()
-            .withMessageTemplate("monitor.worker.server.step.error")
-            .withUntypedValue("errorMessage", errorMessage)
-            .withSeverity(TypedValue.ERROR_SEVERITY)
-            .add();
+        if (e instanceof ProcessStepBusinessException businessException) {
+            reportNode.newReportNode()
+                .withMessageTemplate("monitor.worker.server.step.businessError")
+                .withUntypedValue("businessErrorCode", businessException.getBusinessErrorCode().value())
+                .withUntypedValue("errorMessage", errorMessage)
+                .withSeverity(TypedValue.ERROR_SEVERITY)
+                .add();
+        } else {
+            reportNode.newReportNode()
+                .withMessageTemplate("monitor.worker.server.step.error")
+                .withUntypedValue("errorMessage", errorMessage)
+                .withSeverity(TypedValue.ERROR_SEVERITY)
+                .add();
+        }
     }
 
     @Override

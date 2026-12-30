@@ -8,19 +8,17 @@ package org.gridsuite.monitor.worker.server.process.loadflow.steps;
 
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.loadflow.LoadFlow;
-import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowRunParameters;
+import org.gridsuite.computation.loadflow.LoadFlowPostprocessor;
 import org.gridsuite.monitor.commons.types.processconfig.LoadFlowConfig;
 import org.gridsuite.monitor.commons.types.result.ResultInfos;
 import org.gridsuite.monitor.commons.types.result.ResultType;
 import org.gridsuite.monitor.worker.server.clients.LoadFlowRestClient;
 import org.gridsuite.monitor.worker.server.core.context.ProcessStepExecutionContext;
 import org.gridsuite.monitor.worker.server.core.process.AbstractProcessStep;
-import org.gridsuite.monitor.worker.server.dto.parameters.loadflow.LoadFlowParametersInfos;
 import org.gridsuite.monitor.worker.server.orchestrator.TaskManager;
 import org.gridsuite.monitor.worker.server.process.loadflow.LoadflowStepType;
-import org.gridsuite.monitor.worker.server.services.LoadFlowParametersService;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
@@ -47,15 +45,16 @@ public class LoadflowRunComputationStep extends AbstractProcessStep<LoadFlowConf
 
         ReportNode reportNode = context.getReportNode();
 
-        LoadFlowParametersInfos parametersInfos = loadflowRestClient.getParameters(context.getConfig().loadflowParametersUuid());
-        LoadFlowParameters loadflowParameters = LoadFlowParametersService.buildParameters(parametersInfos);
+        var parameters = loadflowRestClient.getPreparedParameters(context.getConfig().loadflowParametersUuid());
         LoadFlowRunParameters runParameters = new LoadFlowRunParameters()
-            .setParameters(loadflowParameters)
+            .setParameters(parameters.parameters())
             .setReportNode(reportNode);
         LoadFlowResult result = taskManager.runComputation(context.getProcessExecutionId(),
-                () -> LoadFlow.find(parametersInfos.getProvider()).runAsync(context.getNetwork(), runParameters));
+                () -> LoadFlow.find(parameters.provider()).runAsync(context.getNetwork(), runParameters));
 
-        UUID resultUuid = loadflowRestClient.saveResult(result);
+        var enriched = LoadFlowPostprocessor.process(result, context.getNetwork(), parameters.parameters(),
+                parameters.limitReduction(), parameters.limitReductions());
+        UUID resultUuid = loadflowRestClient.saveEnrichedResult(enriched);
         ResultInfos resultInfos = new ResultInfos(resultUuid, ResultType.LOADFLOW);
         context.setResultInfos(resultInfos);
     }

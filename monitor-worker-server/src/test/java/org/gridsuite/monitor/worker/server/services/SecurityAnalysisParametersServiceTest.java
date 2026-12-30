@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (c) 2026, RTE (http://www.rte-france.com)
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -10,18 +10,16 @@ import com.powsybl.contingency.list.IdentifierContingencyList;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.identifiers.IdBasedNetworkElementIdentifier;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
-import com.powsybl.loadflow.LoadFlowParameters;
-import com.powsybl.openloadflow.OpenLoadFlowParameters;
+import com.powsybl.security.SecurityAnalysisParameters;
 import org.gridsuite.actions.dto.contingency.AbstractContingencyList;
 import org.gridsuite.actions.dto.contingency.IdBasedContingencyList;
+import org.gridsuite.computation.dto.securityanalysis.PreparedSecurityAnalysisParameters;
 import org.gridsuite.monitor.worker.server.clients.ActionsRestClient;
 import org.gridsuite.monitor.worker.server.clients.FilterRestClient;
-import org.gridsuite.monitor.worker.server.clients.LoadFlowRestClient;
 import org.gridsuite.monitor.worker.server.clients.SecurityAnalysisRestClient;
-import org.gridsuite.monitor.worker.server.dto.parameters.loadflow.LoadFlowParametersInfos;
-import org.gridsuite.monitor.worker.server.dto.parameters.securityanalysis.ContingencyListsInfos;
+import org.gridsuite.monitor.worker.server.core.exceptions.ProcessStepBusinessErrorCode;
+import org.gridsuite.monitor.worker.server.core.exceptions.ProcessStepBusinessException;
 import org.gridsuite.monitor.worker.server.dto.parameters.securityanalysis.SecurityAnalysisInputData;
-import org.gridsuite.monitor.worker.server.dto.parameters.securityanalysis.SecurityAnalysisParametersValues;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,110 +28,66 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.times;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * @author Franck Lecuyer <franck.lecuyer at rte-france.com>
- */
 @ExtendWith(MockitoExtension.class)
 class SecurityAnalysisParametersServiceTest {
     @Mock
     private SecurityAnalysisRestClient securityAnalysisRestClient;
-
-    @Mock
-    private LoadFlowRestClient loadFlowRestClient;
-
     @Mock
     private ActionsRestClient actionsRestClient;
-
     @Mock
     private FilterRestClient filterRestClient;
 
-    private SecurityAnalysisParametersService securityAnalysisParametersService;
+    private SecurityAnalysisParametersService service;
 
     @BeforeEach
     void setUp() {
-        securityAnalysisParametersService = new SecurityAnalysisParametersService(securityAnalysisRestClient, loadFlowRestClient, actionsRestClient, filterRestClient);
+        service = new SecurityAnalysisParametersService(securityAnalysisRestClient, actionsRestClient, filterRestClient);
     }
 
     @Test
-    void buildSecurityAnalysisInputData() {
+    void usesServerPreparedParametersAndEvaluatesContingencies() {
         UUID securityAnalysisParametersUuid = UUID.randomUUID();
-        UUID loadflowParametersUuid = UUID.randomUUID();
+        UUID loadFlowParametersUuid = UUID.randomUUID();
+        UUID contingencyListUuid = UUID.randomUUID();
         Network network = EurostagTutorialExample1Factory.create();
+        SecurityAnalysisParameters preparedParameters = new SecurityAnalysisParameters();
+        PreparedSecurityAnalysisParameters prepared = new PreparedSecurityAnalysisParameters(
+                "OpenLoadFlow", preparedParameters, List.of(contingencyListUuid), List.of());
+        IdBasedContingencyList contingencyList = new IdBasedContingencyList(contingencyListUuid, Instant.now(),
+                new IdentifierContingencyList("c1", List.of(new IdBasedNetworkElementIdentifier("GEN", "c1"))));
+        when(securityAnalysisRestClient.getPreparedParameters(securityAnalysisParametersUuid, loadFlowParametersUuid)).thenReturn(prepared);
+        when(actionsRestClient.getPersistentContingencyLists(List.of(contingencyListUuid))).thenReturn(List.<AbstractContingencyList>of(contingencyList));
 
-        UUID contingencyListId = UUID.randomUUID();
-        List<ContingencyListsInfos> contingencyListsInfos = List.of(new ContingencyListsInfos(
-                List.of(contingencyListId),
-                "activated contingency lists",
-                true));
-        SecurityAnalysisParametersValues securityAnalysisParametersValues = SecurityAnalysisParametersValues.builder()
-                .provider("OpenLoadFlow")
-                .lowVoltageAbsoluteThreshold(10)
-                .lowVoltageProportionalThreshold(11)
-                .highVoltageAbsoluteThreshold(12)
-                .highVoltageProportionalThreshold(13)
-                .flowProportionalThreshold(14)
-                .contingencyListsInfos(contingencyListsInfos)
-                .build();
-        LoadFlowParametersInfos loadFlowParametersInfos = LoadFlowParametersInfos.builder()
-            .commonParameters(LoadFlowParameters.load())
-            .provider("OpenLoadFlow")
-            .specificParametersPerProvider(Map.of("OpenLoadFlow", Map.of("plausibleActivePowerLimit", "5000.0")))
-            .build();
-        List<UUID> contingencyListUuids = List.of(contingencyListId);
-        IdBasedContingencyList idBasedContingencyList = new IdBasedContingencyList(contingencyListId, Instant.now(),
-            new IdentifierContingencyList("c1", List.of(new IdBasedNetworkElementIdentifier("GEN", "c1"))));
-        List<AbstractContingencyList> persistentContingencyList = List.of(idBasedContingencyList);
+        SecurityAnalysisInputData result = service.buildSecurityAnalysisInputData(securityAnalysisParametersUuid, loadFlowParametersUuid, network);
 
-        when(securityAnalysisRestClient.getParameters(securityAnalysisParametersUuid)).thenReturn(securityAnalysisParametersValues);
-        when(loadFlowRestClient.getParameters(loadflowParametersUuid)).thenReturn(loadFlowParametersInfos);
-        when(actionsRestClient.getPersistentContingencyLists(contingencyListUuids)).thenReturn(persistentContingencyList);
-
-        SecurityAnalysisInputData inputData = securityAnalysisParametersService.buildSecurityAnalysisInputData(securityAnalysisParametersUuid, loadflowParametersUuid, network);
-
-        assertThat(inputData.securityAnalysisParameters().getLoadFlowParameters()).usingRecursiveComparison().isEqualTo(loadFlowParametersInfos.getCommonParameters());
-        assertThat(inputData.securityAnalysisParameters().getLoadFlowParameters().getExtension(OpenLoadFlowParameters.class)
-                .getPlausibleActivePowerLimit()).isEqualTo(5000.0);
-        assertThat(inputData.provider()).isEqualTo("OpenLoadFlow");
-        assertThat(inputData.contingencies()).hasSize(1);
-        assertThat(inputData.contingencies().get(0).getId()).isEqualTo("c1");
-        assertThat(inputData.contingencies().get(0).getElements()).hasSize(1);
-        assertThat(inputData.contingencies().get(0).getElements().get(0).getId()).isEqualTo("GEN");
-
-        verify(securityAnalysisRestClient, times(1)).getParameters(securityAnalysisParametersUuid);
-        verify(loadFlowRestClient, times(1)).getParameters(loadflowParametersUuid);
-        verify(actionsRestClient, times(1)).getPersistentContingencyLists(contingencyListUuids);
+        assertThat(result.securityAnalysisParameters()).isSameAs(preparedParameters);
+        assertThat(result.provider()).isEqualTo("OpenLoadFlow");
+        assertThat(result.contingencyInfos()).extracting(info -> info.getContingency().getId()).containsExactly("c1");
+        verify(securityAnalysisRestClient).getPreparedParameters(securityAnalysisParametersUuid, loadFlowParametersUuid);
+        verify(actionsRestClient).getPersistentContingencyLists(List.of(contingencyListUuid));
     }
 
     @Test
-    void usesSecurityAnalysisProviderWhenLoadFlowProviderDiffers() {
+    void rejectsParametersWithoutContingencyLists() {
         UUID securityAnalysisParametersUuid = UUID.randomUUID();
-        UUID loadflowParametersUuid = UUID.randomUUID();
-        SecurityAnalysisParametersValues securityAnalysisParametersValues = SecurityAnalysisParametersValues.builder()
-                .provider("OpenLoadFlow")
-                .build();
-        LoadFlowParametersInfos loadFlowParametersInfos = LoadFlowParametersInfos.builder()
-                .provider("DynaFlow")
-                .commonParameters(LoadFlowParameters.load())
-                .specificParametersPerProvider(Map.of(
-                        "DynaFlow", Map.of(),
-                        "OpenLoadFlow", Map.of("plausibleActivePowerLimit", "5000.0")))
-                .build();
-        when(securityAnalysisRestClient.getParameters(securityAnalysisParametersUuid)).thenReturn(securityAnalysisParametersValues);
-        when(loadFlowRestClient.getParameters(loadflowParametersUuid)).thenReturn(loadFlowParametersInfos);
+        UUID loadFlowParametersUuid = UUID.randomUUID();
+        when(securityAnalysisRestClient.getPreparedParameters(securityAnalysisParametersUuid, loadFlowParametersUuid))
+                .thenReturn(new PreparedSecurityAnalysisParameters("OpenLoadFlow", new SecurityAnalysisParameters(), List.of(), List.of()));
 
-        SecurityAnalysisInputData inputData = securityAnalysisParametersService.buildSecurityAnalysisInputData(
-                securityAnalysisParametersUuid, loadflowParametersUuid, EurostagTutorialExample1Factory.create());
+        assertThatThrownBy(() -> service.buildSecurityAnalysisInputData(securityAnalysisParametersUuid, loadFlowParametersUuid,
+                EurostagTutorialExample1Factory.create()))
+                .isInstanceOfSatisfying(ProcessStepBusinessException.class, exception ->
+                        assertThat(exception.getBusinessErrorCode()).isEqualTo(ProcessStepBusinessErrorCode.SECURITY_ANALYSIS_CONTINGENCY_LIST_CONFIG_EMPTY))
+                .hasMessage("The configuration does not contain any contingency.");
 
-        assertThat(inputData.provider()).isEqualTo("OpenLoadFlow");
-        assertThat(inputData.securityAnalysisParameters().getLoadFlowParameters()
-                .getExtension(OpenLoadFlowParameters.class).getPlausibleActivePowerLimit()).isEqualTo(5000.0);
+        verifyNoInteractions(actionsRestClient);
     }
 }

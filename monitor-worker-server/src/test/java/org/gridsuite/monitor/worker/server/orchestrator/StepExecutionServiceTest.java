@@ -16,6 +16,7 @@ import org.gridsuite.monitor.worker.server.core.context.ProcessExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.ProcessStepExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.StepWithContext;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.WorkerShutdownException;
 import org.gridsuite.monitor.worker.server.core.process.ProcessStep;
 import org.gridsuite.monitor.worker.server.core.process.ProcessStepType;
 import org.gridsuite.monitor.worker.server.messaging.NotificationService;
@@ -50,6 +51,9 @@ class StepExecutionServiceTest {
     private ReportRestClient reportRestClient;
 
     @Mock
+    private TaskManager taskManager;
+
+    @Mock
     private ProcessStep<ProcessConfig> processStep;
 
     @Mock
@@ -59,7 +63,7 @@ class StepExecutionServiceTest {
 
     @BeforeEach
     void setUp() {
-        stepExecutionService = new StepExecutionService(notificationService, reportRestClient);
+        stepExecutionService = new StepExecutionService(notificationService, reportRestClient, taskManager);
     }
 
     @Test
@@ -204,6 +208,39 @@ class StepExecutionServiceTest {
         verify(notificationService).updateStepStatus(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(step ->
                 step.getStatus() == StepStatus.CANCELED
         ));
+    }
+
+    @Test
+    void executeStepShouldSkipStatusUpdateOnWorkerShutdownException() {
+        UUID executionId = UUID.randomUUID();
+        when(processStepType.getName()).thenReturn("TEST_STEP");
+        ProcessStepExecutionContext<ProcessConfig> context = createStepExecutionContext(executionId, UUID.randomUUID(), 0);
+        doThrow(new WorkerShutdownException()).when(processStep).execute(context);
+
+        StepWithContext<ProcessConfig> stepWithContext = new StepWithContext<>(processStep, context);
+        assertThrows(WorkerShutdownException.class, () -> stepExecutionService.executeStep(stepWithContext));
+
+        verify(notificationService, times(1)).updateStepStatus(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(step ->
+                step.getStatus() == StepStatus.RUNNING
+        ));
+        verifyNoMoreInteractions(notificationService);
+    }
+
+    @Test
+    void executeStepShouldConvertToShutdownExceptionWhenShuttingDown() {
+        UUID executionId = UUID.randomUUID();
+        when(processStepType.getName()).thenReturn("TEST_STEP");
+        ProcessStepExecutionContext<ProcessConfig> context = createStepExecutionContext(executionId, UUID.randomUUID(), 0);
+        doThrow(new RuntimeException("interrupted")).when(processStep).execute(context);
+        when(taskManager.isShuttingDown()).thenReturn(true);
+
+        StepWithContext<ProcessConfig> stepWithContext = new StepWithContext<>(processStep, context);
+        assertThrows(WorkerShutdownException.class, () -> stepExecutionService.executeStep(stepWithContext));
+
+        verify(notificationService, times(1)).updateStepStatus(eq(executionId), eq(ProcessType.SECURITY_ANALYSIS), argThat(step ->
+                step.getStatus() == StepStatus.RUNNING
+        ));
+        verifyNoMoreInteractions(notificationService);
     }
 
     private ProcessStepExecutionContext<ProcessConfig> createStepExecutionContext(UUID executionId, UUID processReportId, int stepOrder) {

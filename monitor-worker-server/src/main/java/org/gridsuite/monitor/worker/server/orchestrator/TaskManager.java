@@ -7,14 +7,16 @@
 package org.gridsuite.monitor.worker.server.orchestrator;
 
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.WorkerShutdownException;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.ExecutionException;
 import java.util.function.Supplier;
 
 /**
@@ -23,11 +25,25 @@ import java.util.function.Supplier;
 @Component
 public class TaskManager {
     private final ConcurrentMap<UUID, ExecutionState> executions = new ConcurrentHashMap<>();
+    private volatile boolean shuttingDown;
 
-    public void registerExecution(UUID id) {
+    public synchronized void registerExecution(UUID id) {
+        if (shuttingDown) {
+            throw new WorkerShutdownException();
+        }
         if (executions.putIfAbsent(id, new ExecutionState()) != null) {
             throw new IllegalStateException("Execution " + id + " is already registered");
         }
+    }
+
+    @EventListener
+    public synchronized void onContextClosed(ContextClosedEvent event) {
+        shuttingDown = true;
+        executions.values().forEach(ExecutionState::cancelFuture);
+    }
+
+    public boolean isShuttingDown() {
+        return shuttingDown;
     }
 
     public void unregisterExecution(UUID id) {
@@ -50,13 +66,12 @@ public class TaskManager {
             execution.future = future;
         }
         try {
-            return future.get();
-        } catch (InterruptedException e) {
-            future.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new ProcessCancelledException("Execution interrupted", e);
-        } catch (ExecutionException e) {
-            throw new CompletionException(e.getCause());
+            return future.join();
+        } catch (CancellationException e) {
+            if (execution.isCanceled()) {
+                throw new ProcessCancelledException("Execution canceled", e);
+            }
+            throw new WorkerShutdownException(e);
         } finally {
             synchronized (execution) {
                 execution.future = null;
@@ -90,6 +105,16 @@ public class TaskManager {
         private synchronized void checkCancellation() {
             if (canceled) {
                 throw new ProcessCancelledException("Execution canceled");
+            }
+        }
+
+        private synchronized boolean isCanceled() {
+            return canceled;
+        }
+
+        private synchronized void cancelFuture() {
+            if (future != null) {
+                future.cancel(true);
             }
         }
     }

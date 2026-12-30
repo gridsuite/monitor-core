@@ -16,6 +16,7 @@ import org.gridsuite.monitor.worker.server.clients.ReportRestClient;
 import org.gridsuite.monitor.worker.server.core.context.ProcessExecutionContext;
 import org.gridsuite.monitor.worker.server.core.context.StepWithContext;
 import org.gridsuite.monitor.worker.server.core.exceptions.ProcessCancelledException;
+import org.gridsuite.monitor.worker.server.core.exceptions.WorkerShutdownException;
 import org.gridsuite.monitor.worker.server.core.messaging.Notificator;
 import org.gridsuite.monitor.worker.server.core.orchestrator.ProcessExecutor;
 import org.gridsuite.monitor.worker.server.core.orchestrator.StepExecutor;
@@ -93,7 +94,12 @@ public class ProcessExecutionService implements ProcessExecutor {
                 updateExecutionStatus(context, ProcessStatus.COMPLETED);
             } catch (ProcessCancelledException _) {
                 updateExecutionStatus(context, ProcessStatus.CANCELED);
+            } catch (WorkerShutdownException e) {
+                throw e;
             } catch (Exception e) {
+                if (taskManager.isShuttingDown()) {
+                    throw new WorkerShutdownException(e);
+                }
                 updateExecutionStatus(context, ProcessStatus.FAILED);
                 throw e;
             }
@@ -119,7 +125,12 @@ public class ProcessExecutionService implements ProcessExecutor {
             try {
                 taskManager.checkCancellation(context.getExecutionId());
                 stepExecutor.executeStep(steps.get(i));
+            } catch (WorkerShutdownException e) {
+                throw e;
             } catch (Exception e) {
+                if (taskManager.isShuttingDown()) {
+                    throw new WorkerShutdownException(e);
+                }
                 skipRemainingSteps(context, steps, i + 1);
                 throw e;
             }

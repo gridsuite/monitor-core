@@ -113,7 +113,6 @@ public class ProcessExecutionTxService {
             if (payload.getCompletedAt() != null) {
                 execution.setCompletedAt(payload.getCompletedAt());
             }
-            processExecutionRepository.save(execution);
             return true;
         }).orElseGet(() -> {
             LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId);
@@ -132,7 +131,6 @@ public class ProcessExecutionTxService {
                 return;
             }
             execution.setStatus(status);
-            processExecutionRepository.save(execution);
         }, () -> LOGGER.warn("Execution {} not found in DB, ignoring status update", executionId));
     }
 
@@ -169,7 +167,6 @@ public class ProcessExecutionTxService {
                 step.setCompletedAt(failedAt);
             }
         });
-        processExecutionRepository.save(execution);
     }
 
     @Transactional
@@ -177,7 +174,6 @@ public class ProcessExecutionTxService {
         processExecutionRepository.findById(executionId).ifPresentOrElse(execution -> {
             ProcessExecutionStepEntity stepEntity = processExecutionStepMapper.toEntity(processExecutionStep);
             updateStep(execution, stepEntity);
-            processExecutionRepository.save(execution);
         }, () -> LOGGER.warn("Execution {} not found in DB, ignoring step update", executionId));
     }
 
@@ -188,7 +184,6 @@ public class ProcessExecutionTxService {
                 ProcessExecutionStepEntity stepEntity = processExecutionStepMapper.toEntity(processExecutionStep);
                 updateStep(execution, stepEntity);
             });
-            processExecutionRepository.save(execution);
         }, () -> LOGGER.warn("Execution {} not found in DB, ignoring steps update", executionId));
     }
 
@@ -253,7 +248,7 @@ public class ProcessExecutionTxService {
     public Optional<ProcessExecution> updateExecutionRetained(UUID executionId, boolean retained) {
         return processExecutionRepository.findById(executionId).map(execution -> {
             execution.setRetained(retained);
-            return processExecutionMapper.toDto(processExecutionRepository.save(execution));
+            return processExecutionMapper.toDto(execution);
         });
     }
 
@@ -301,7 +296,6 @@ public class ProcessExecutionTxService {
         processExecutionRepository.findById(executionId).ifPresent(execution -> {
             execution.setReportId(null);
             execution.setDebugFileLocation(null);
-            processExecutionRepository.save(execution);
         });
     }
 
@@ -346,7 +340,6 @@ public class ProcessExecutionTxService {
         }
         ProcessExecutionEntity execution = executionOpt.get();
         execution.getSteps().clear();
-        processExecutionRepository.save(execution);
         return Optional.of(executionId);
     }
 }

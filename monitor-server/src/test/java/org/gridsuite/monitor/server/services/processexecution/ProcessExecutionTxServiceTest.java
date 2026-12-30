@@ -142,7 +142,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getStartedAt()).isNull();
         assertThat(execution.getCompletedAt()).isNull();
         assertThat(execution.getReportId()).isEqualTo(reportId);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -170,7 +169,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getStartedAt()).isEqualTo(startedAt);
         assertThat(execution.getCompletedAt()).isEqualTo(completedAt);
         assertThat(execution.getReportId()).isEqualTo(reportId);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -181,7 +179,6 @@ class ProcessExecutionTxServiceTest {
 
         assertThat(wasExecutionUpdated).isFalse();
         verify(executionRepository).findById(executionId);
-        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -190,7 +187,7 @@ class ProcessExecutionTxServiceTest {
 
         processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
 
-        verify(executionRepository, never()).save(any());
+        verify(executionRepository).findById(executionId);
     }
 
     @Test
@@ -210,7 +207,6 @@ class ProcessExecutionTxServiceTest {
 
         assertThat(applied).isTrue();
         assertThat(execution.getExecutionEnvName()).isEqualTo("other-env");
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -231,7 +227,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(applied).isFalse();
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
         assertThat(execution.getExecutionEnvName()).isNull();
-        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -247,7 +242,6 @@ class ProcessExecutionTxServiceTest {
         processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.COMPLETED);
 
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -263,7 +257,6 @@ class ProcessExecutionTxServiceTest {
         processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.RUNNING);
 
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.COMPLETED);
-        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -277,7 +270,7 @@ class ProcessExecutionTxServiceTest {
         boolean applied = processExecutionTxService.updateExecution(executionId,
             new ProcessExecutionStatusUpdate(ProcessStatus.COMPLETED, null, null, Instant.now()));
         assertThat(applied).isFalse();
-        verify(executionRepository, never()).save(any());
+        assertThat(execution.getStatus()).isEqualTo(ProcessStatus.SCHEDULED);
     }
 
     @Test
@@ -291,7 +284,6 @@ class ProcessExecutionTxServiceTest {
         processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
 
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.CANCELING);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -305,7 +297,6 @@ class ProcessExecutionTxServiceTest {
         processExecutionTxService.updateExecutionStatus(executionId, ProcessStatus.CANCELING);
 
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.CANCELING);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -320,7 +311,6 @@ class ProcessExecutionTxServiceTest {
 
         assertThat(execution.getStatus()).isEqualTo(ProcessStatus.RUNNING);
         verify(executionRepository).findById(executionId);
-        verify(executionRepository).save(execution);
     }
 
     @ParameterizedTest
@@ -366,7 +356,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(scheduledStep.getCompletedAt()).isEqualTo(execution.getCompletedAt());
         assertThat(completedStep.getStatus()).isEqualTo(StepStatus.COMPLETED);
         assertThat(completedStep.getCompletedAt()).isEqualTo(completedStepAt);
-        verify(executionRepository).save(execution);
     }
 
     @ParameterizedTest
@@ -387,7 +376,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getStatus()).isEqualTo(status);
         assertThat(execution.getFailureMessage()).isEqualTo("Original failure");
         assertThat(execution.getCompletedAt()).isEqualTo(completedAt);
-        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -397,7 +385,6 @@ class ProcessExecutionTxServiceTest {
         processExecutionTxService.failExecutionFromDeadLetter(executionId, "Connection refused");
 
         verify(executionRepository).findById(executionId);
-        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -434,7 +421,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(addedStep.getResultId()).isEqualTo(resultId);
         assertThat(addedStep.getResultType()).isEqualTo(ResultType.SECURITY_ANALYSIS);
         assertThat(addedStep.getStartedAt()).isEqualTo(startedAt);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -481,7 +467,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(updatedStep.getResultId()).isEqualTo(newResultId);
         assertThat(updatedStep.getResultType()).isEqualTo(ResultType.SECURITY_ANALYSIS);
         assertThat(updatedStep.getCompletedAt()).isEqualTo(completedAt);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -557,8 +542,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(updatedStep2.getResultId()).isEqualTo(newResultId2);
         assertThat(updatedStep2.getResultType()).isEqualTo(ResultType.SECURITY_ANALYSIS);
         assertThat(updatedStep2.getCompletedAt()).isEqualTo(completedAt2);
-
-        verify(executionRepository).save(execution);
     }
 
     private ProcessExecutionEntity buildExecutionWithSteps(ProcessExecutionStepEntity... steps) {
@@ -618,7 +601,6 @@ class ProcessExecutionTxServiceTest {
             .id(stepId).stepType("LOAD_FLOW").status(StepStatus.COMPLETED).completedAt(Instant.now()).build());
 
         assertThat(execution.getSteps().getFirst().getStatus()).isEqualTo(StepStatus.COMPLETED);
-        verify(executionRepository).save(execution);
     }
 
     @ParameterizedTest
@@ -665,7 +647,6 @@ class ProcessExecutionTxServiceTest {
 
         assertThat(execution.getSteps().getFirst().getStatus()).isEqualTo(StepStatus.RUNNING);
         assertThat(execution.getSteps().getFirst().getResultId()).isEqualTo(resultId);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -691,7 +672,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getSteps().get(1).getStatus()).isEqualTo(StepStatus.COMPLETED);
         assertThat(execution.getSteps().get(2).getId()).isEqualTo(newStepId);
         assertThat(execution.getSteps().get(2).getStatus()).isEqualTo(StepStatus.SCHEDULED);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -1019,13 +999,11 @@ class ProcessExecutionTxServiceTest {
             .retained(false)
             .build();
         when(executionRepository.findById(executionId)).thenReturn(Optional.of(execution));
-        when(executionRepository.save(execution)).thenReturn(execution);
 
         Optional<ProcessExecution> result = processExecutionTxService.updateExecutionRetained(executionId, true);
 
         assertThat(result).isPresent().get().extracting(ProcessExecution::retained).isEqualTo(true);
         assertThat(execution.isRetained()).isTrue();
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -1035,7 +1013,6 @@ class ProcessExecutionTxServiceTest {
         Optional<ProcessExecution> result = processExecutionTxService.updateExecutionRetained(executionId, true);
 
         assertThat(result).isEmpty();
-        verify(executionRepository, never()).save(any());
     }
 
     @Test
@@ -1217,7 +1194,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(execution.getReportId()).isNull();
         assertThat(execution.getDebugFileLocation()).isNull();
         verify(executionRepository).findById(executionId);
-        verify(executionRepository).save(execution);
     }
 
     @Test
@@ -1235,7 +1211,6 @@ class ProcessExecutionTxServiceTest {
         assertThat(result).contains(executionId);
         assertThat(execution.getSteps()).isEmpty();
         verify(executionRepository).findById(executionId);
-        verify(executionRepository).save(execution);
     }
 
     @Test

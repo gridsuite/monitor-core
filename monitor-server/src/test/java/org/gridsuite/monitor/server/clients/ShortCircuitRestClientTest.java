@@ -103,6 +103,15 @@ class ShortCircuitRestClientTest {
     }
 
     @Test
+    void exportResultWithInvalidCsvTranslations() {
+        String invalidCsvTranslations = "{not a valid json";
+        ResultQueryParams queryParams = new ResultQueryParams("ALL_BUSES", Pageable.unpaged(), null);
+
+        assertThatThrownBy(() -> shortCircuitRestClient.exportResult(RESULT_UUID, queryParams, invalidCsvTranslations))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+        @Test
     void deleteResultSuccess() {
         server.expect(MockRestRequestMatchers.method(HttpMethod.DELETE))
             .andExpect(MockRestRequestMatchers.requestTo("http://shortcircuit-server/v1/results?resultsUuids=" + RESULT_UUID))

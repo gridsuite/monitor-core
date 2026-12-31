@@ -111,7 +111,7 @@ class ShortCircuitRestClientTest {
             .isInstanceOf(IllegalArgumentException.class);
     }
 
-        @Test
+    @Test
     void deleteResultSuccess() {
         server.expect(MockRestRequestMatchers.method(HttpMethod.DELETE))
             .andExpect(MockRestRequestMatchers.requestTo("http://shortcircuit-server/v1/results?resultsUuids=" + RESULT_UUID))

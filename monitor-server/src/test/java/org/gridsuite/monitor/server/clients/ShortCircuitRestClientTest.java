@@ -37,6 +37,7 @@ class ShortCircuitRestClientTest {
 
     private static final UUID RESULT_UUID = UUID.randomUUID();
     private static final String RESULT_BODY = "{\"status\":\"OK\"}";
+    private static final String CSV_TRANSLATIONS = "{\"headers\":[\"col1\",\"col2\"],\"language\":\"en\"}";
 
     @Autowired
     private ShortCircuitRestClient shortCircuitRestClient;
@@ -96,7 +97,7 @@ class ShortCircuitRestClientTest {
                         RESULT_BODY.getBytes(),
                         MediaType.APPLICATION_OCTET_STREAM
                 ));
-        byte[] result = shortCircuitRestClient.exportResult(RESULT_UUID, new ResultQueryParams("ALL_BUSES", Pageable.unpaged(), null), "");
+        byte[] result = shortCircuitRestClient.exportResult(RESULT_UUID, new ResultQueryParams("ALL_BUSES", Pageable.unpaged(), null), CSV_TRANSLATIONS);
 
         AssertionsForClassTypes.assertThat(result).isEqualTo(RESULT_BODY.getBytes());
     }

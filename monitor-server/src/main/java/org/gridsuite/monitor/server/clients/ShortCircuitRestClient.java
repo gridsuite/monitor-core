@@ -6,6 +6,9 @@
  */
 package org.gridsuite.monitor.server.clients;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.gridsuite.monitor.server.dto.processexecution.CsvExportRequest;
 import org.gridsuite.monitor.server.services.result.ResultQueryParams;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -23,11 +27,14 @@ public class ShortCircuitRestClient {
     static final String SC_API_VERSION = "v1";
     private static final String DELIMITER = "/";
 
+    private final ObjectMapper objectMapper;
     private final RestClient restClient;
 
     public ShortCircuitRestClient(
+        ObjectMapper objectMapper,
         RestClient.Builder restClientBuilder,
         @Value("${gridsuite.services.shortcircuit-server.base-uri:http://shortcircuit-server/}") String shortCircuitServerBaseUri) {
+        this.objectMapper = objectMapper;
         this.restClient = restClientBuilder
             .baseUrl(shortCircuitServerBaseUri + DELIMITER + SC_API_VERSION)
             .build();
@@ -60,9 +67,18 @@ public class ShortCircuitRestClient {
                         false
                 ))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(csvTranslations)
+                .body(toCsvExportParams(csvTranslations))
                 .retrieve()
                 .body(byte[].class);
+    }
+
+    private ShortCircuitRestClient.CsvExportParams toCsvExportParams(String csvTranslations) {
+        try {
+            CsvExportRequest request = objectMapper.readValue(csvTranslations, CsvExportRequest.class);
+            return new ShortCircuitRestClient.CsvExportParams(request.headers(), request.enumValueTranslations(), request.language(), request.oneBusCase());
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Invalid CSV export request: " + csvTranslations, e);
+        }
     }
 
     public void deleteResult(UUID resultUuid) {
@@ -78,4 +94,11 @@ public class ShortCircuitRestClient {
             .retrieve()
             .toBodilessEntity();
     }
+
+    public record CsvExportParams(
+            List<String> csvHeader,
+            Map<String, String> enumValueTranslations,
+            String language,
+            Boolean oneBusCase
+    ) { }
 }
